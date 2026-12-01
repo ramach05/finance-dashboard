@@ -13,7 +13,8 @@
     "api:validate": "pnpm exec prisma validate --schema apps/api/prisma/schema.prisma",
     "api:openapi": "ts-node --transpileOnly --project apps/api/tsconfig.app.json apps/api/scripts/export-openapi.ts",
     "api:client": "openapi-typescript libs/api-client/src/openapi.json -o libs/api-client/src/generated/schema.d.ts",
-    "e2e:server": "node scripts/e2e-server.mjs"
+    "e2e:server": "node scripts/e2e-server.mjs",
+  "docs:screenshots": "node scripts/capture-screenshots.mjs"
   },
   "private": true,
   "pnpm": {
