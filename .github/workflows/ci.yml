@@ -20,6 +20,11 @@ jobs:
   quality:
     name: Lint, typecheck, unit tests, build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      checks: write
     env:
       # prisma validate and the OpenAPI export resolve env vars without connecting to the database
       DATABASE_URL: postgresql://finance:finance@localhost:5432/finance_dashboard
@@ -51,21 +56,36 @@ jobs:
         run: pnpm run typecheck
 
       - name: Unit tests
+        shell: bash
+        run: set -o pipefail; pnpm run test 2>&1 | tee /tmp/unit-tests.log
+
+      - name: Publish unit test diagnostics
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set +e
-          pnpm run test > /tmp/unit-tests.log 2>&1
-          status=$?
-          set -e
-          cat /tmp/unit-tests.log
-          if [ "$status" -ne 0 ]; then
-            {
-              echo '### Unit tests failed (last 400 lines)'
-              echo '```'
-              tail -400 /tmp/unit-tests.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          exit "$status"
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request
+
+          log = pathlib.Path('/tmp/unit-tests.log')
+          lines = log.read_text(errors='replace').splitlines() if log.exists() else ['no log captured']
+          excerpt = '\n'.join(lines[:25] + ['... truncated ...'] + lines[-120:])[-30000:]
+          payload = {
+              'name': 'ci-diagnostics',
+              'head_sha': os.environ['GITHUB_SHA'],
+              'status': 'completed',
+              'conclusion': 'failure',
+              'output': {
+                  'title': 'Unit test failure output',
+                  'summary': '```\n' + excerpt + '\n```',
+              },
+          }
+          url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/check-runs"
+          request = urllib.request.Request(url, data=json.dumps(payload).encode(), method='POST')
+          request.add_header('Authorization', 'Bearer ' + os.environ['GH_TOKEN'])
+          request.add_header('Accept', 'application/vnd.github+json')
+          print('diagnostics check run:', urllib.request.urlopen(request).status)
+          PY
 
       - name: Production build
         run: pnpm run build
