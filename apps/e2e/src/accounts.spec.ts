@@ -1,10 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { login } from './helpers';
-
-async function selectAccount(page: Page, testId: string, name: string): Promise<void> {
-  await page.getByTestId(testId).click();
-  await page.locator('.p-select-option').filter({ hasText: name }).first().click();
-}
+import { expect, test } from '@playwright/test';
+import { login, selectOption } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await login(page, 'finance@finance.local', 'DemoPass123!');
@@ -30,8 +25,7 @@ test('analytics remote loads inside the shell', async ({ page }) => {
   await expect(page.getByTestId('cashflow-chart')).toBeVisible();
   await expect(page.getByTestId('networth-chart')).toBeVisible();
 
-  await page.getByTestId('range-select').click();
-  await page.locator('.p-select-option').filter({ hasText: '3 месяца' }).first().click();
+  await selectOption(page, 'range-select', '3 месяца');
   await expect(page.getByRole('heading', { name: 'Доходы и расходы, 3 мес.' })).toBeVisible();
 });
 
@@ -52,8 +46,8 @@ test('accounts remote lists transactions and supports transfer', async ({ page }
   await page.getByTestId('open-transfer').click();
   await expect(page.getByTestId('transfer-form')).toBeVisible();
 
-  await selectAccount(page, 'transfer-from', 'Расчетный счет');
-  await selectAccount(page, 'transfer-to', 'Накопительный счет');
+  await selectOption(page, 'transfer-from', 'Расчетный счет');
+  await selectOption(page, 'transfer-to', 'Накопительный счет');
   await page.getByTestId('transfer-amount').fill('250,50');
   await page.getByTestId('transfer-description').fill('Перевод из e2e');
   await page.getByTestId('transfer-submit').click();
@@ -64,8 +58,7 @@ test('accounts remote lists transactions and supports transfer', async ({ page }
 test('transactions can be filtered by type', async ({ page }) => {
   await page.goto('/accounts/transactions');
 
-  await page.getByTestId('filter-type').click();
-  await page.locator('.p-select-option').filter({ hasText: 'Доход' }).first().click();
+  await selectOption(page, 'filter-type', 'Доход');
 
   await expect(page.getByTestId('filter-reset')).toBeVisible();
   await expect(page.getByTestId('transactions-table')).toBeVisible();
