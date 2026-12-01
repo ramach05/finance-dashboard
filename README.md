@@ -1,0 +1,262 @@
+# Finance Dashboard
+
+🇬🇧 **English** | [🇷🇺 Русский](README.ru.md)
+
+An enterprise-style finance dashboard built as a senior portfolio piece: an Nx monorepo with an
+Angular shell and two independently served micro-frontends on **Native Federation**, zoneless
+signals-only UI (no NgRx observables, no Zone.js), a hand-written D3 chart library, and a
+NestJS + Prisma API whose OpenAPI spec generates the typed client the browsers use. Money is
+integer kopecks end to end; auth is JWT access + rotating hashed refresh tokens with role guards.
+
+[![CI](https://github.com/ramach05/finance-dashboard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ramach05/finance-dashboard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A5%2022-3c873a)](.nvmrc)
+[![pnpm](https://img.shields.io/badge/pnpm-10.15-orange)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)](tsconfig.base.json)
+[![Tests](https://img.shields.io/badge/tests-99%20Vitest%20%2B%208%20Playwright-brightgreen)](#testing)
+[![Angular](https://img.shields.io/badge/Angular-22%20zoneless%20%2B%20signals-DD0031)](apps/shell)
+[![Nx](https://img.shields.io/badge/Nx-24-143055)](nx.json)
+
+**Contents**: [Highlights](#engineering-highlights) · [Features](#features) ·
+[Architecture](#architecture) · [Module federation runtime](#module-federation-runtime) ·
+[Stack & why](#stack--why) · [Auth & security](#auth--security) · [Domain model](#domain-model) ·
+[Testing](#testing) · [CI](#ci) · [Quick start](#quick-start) · [Development](#development) ·
+[Trade-offs](#trade-offs--why-not-x) · [Roadmap](#roadmap) · [Author](#author)
+
+> Screenshots are intentionally absent: this repo does not ship images of UI it cannot verify in
+> CI. The [Playwright suite](apps/e2e/src) is the executable description of every screen.
+
+## Engineering highlights
+
+- **Three independently deployable Angular apps.** `shell` owns the router, layout, auth and
+  dashboard; `analytics` and `accounts` are remotes exposing only a `routes` export. The shell
+  lazy-loads them with `loadChildren` + `loadRemoteModule`, so a remote is fetched only when its
+  route is opened, and each remote still boots standalone on its own port.
+- **Zoneless signals end to end.** No `zone.js` polyfill, no NgRx observables: state lives in
+  `@ngrx/signals` SignalStores, inputs are `input()`/`model()`, templates use `@if`/`@for`, and
+  every component is `OnPush` + standalone. Charts re-render from signal reads, not from change
+  detection ticks.
+- **Charts without a charting framework.** `libs/charts` renders SVG through `d3-selection` with
+  its own pure scale helpers (`linearScale`, `niceTicks`, `bandPositions`, `pieLayout`) that are
+  unit-tested independently of Angular, plus three typed widgets: `fd-line-chart`,
+  `fd-bar-chart`, `fd-pie-chart`.
+- **One contract from Postgres to the table row.** Prisma schema → NestJS DTOs with
+  `class-validator` → Swagger → `libs/api-client/src/openapi.json` → `openapi-typescript`
+  generated `schema.d.ts` (committed). CI regenerates it and fails on any drift.
+- **Boundaries are linted, not documented.** `@nx/enforce-module-boundaries` with tag constraints
+  (`type:domain`, `type:util`, `type:api`, `type:ui`, `type:charts`, `type:app`, `type:server`,
+  plus `scope:*`) makes `ui → api-client` or `analytics → shell` imports a lint error.
+- **Money is never a float.** Amounts are integer kopecks (`amountMinor`, `balanceMinor`);
+  formatting happens in `libs/utils` with `Intl.NumberFormat('ru-RU')`, parsing goes through
+  `parseAmountToMinor`, so `12.34`, `12,34` and `12.345` all have one defined outcome.
+
+## Features
+
+- **Auth**: email + password login, access token (15 min) + refresh token (14 days) with rotation
+  and server-side revocation, two seeded demo users with different roles.
+- **Overview dashboard**: total balance, month income/expense/delta, 12-month income vs expense
+  bars, net-worth area chart, expense share by category, last transactions.
+- **Analytics remote** (`/analytics/cashflow`, `/analytics/categories`): selectable 3/6/12 month
+  window, cash-flow and net-worth charts, category pie chart with 30/90/365-day period.
+- **Accounts remote** (`/accounts/accounts`, `/accounts/transactions`): account cards with
+  balances, server-side paginated and sortable transaction table, filters by type/account/category
+  with reset, add-transaction and transfer dialogs with typed reactive forms.
+- **Savings goals** with progress bars.
+- **Light/dark theme** (PrimeNG Aura + `darkModeSelector: '.dark'`), persisted choice, system
+  preference as the default; RU interface, tabular numerals throughout.
+- **Roles**: `FINANCE` can create transactions and transfers, `VIEWER` gets read-only UI (write
+  actions are not rendered and the API rejects them with 403).
+
+## Architecture
+
+```
+apps/shell      Angular standalone, zoneless, PrimeNG + Tailwind  (host, port 4200)
+  ├─ login, layout, dashboard, goals          owned by the shell
+  ├─ /analytics/**  ── loadRemoteModule ──┐   remote routes, lazy
+  └─ /accounts/**   ── loadRemoteModule ──┐│
+apps/analytics  remote (port 4201) ◄──────┘│   exposes ./ROUTES
+apps/accounts   remote (port 4202) ◄───────┘   exposes ./ROUTES
+libs/           domain-models · utils · ui · charts · api-client
+apps/api        NestJS 12 + Prisma 6 + PostgreSQL 16, Swagger at /api/docs
+```
+
+Dependency direction is one-way and lint-enforced: `apps → libs`, and inside `libs` only
+`ui/charts/api-client → utils → domain-models`. No lib imports an app, no remote imports another
+remote. Shared state is not shared: each app builds its own stores and talks to the API through
+`libs/api-client`.
+
+### Module federation runtime
+
+Native Federation is used at runtime rather than at bundle time:
+
+1. Each app has a `federation.config.mjs` listing shared packages (`@angular/*`, `rxjs`,
+   `primeng`, `@ngrx/signals`) as singletons with `strictVersion` and `requiredVersion: 'auto'`,
+   derived from `package.json`.
+2. `nx build <app>` first runs `native-federation:build`, which emits `remoteEntry.json` and
+   per-file shared metadata instead of a single webpack container.
+3. The shell's `main.ts` calls `initFederation('/assets/federation.manifest.json')` before
+   bootstrapping. The manifest maps `analytics → http://localhost:4201/remoteEntry.json` and
+   `accounts → http://localhost:4202/remoteEntry.json`.
+4. `es-module-shims` (polyfill listed in `polyfills`) provides import maps in browsers without
+   native support, so a remote is resolved through an import map at runtime.
+5. Because shared Angular is a strict singleton, a remote loaded into the shell reuses the shell's
+   injector, change detection and theme. The same remote opened on its own port creates its own
+   root context: `remoteProviders()` in `libs/ui` gives it PrimeNG, HTTP and `MessageService`.
+
+## Stack & why
+
+| Choice | Why |
+| --- | --- |
+| Nx 24 + pnpm | one task graph for 10 projects, cached lint/typecheck/test/build, `--affected` ready |
+| Angular 22, standalone, signals, zoneless | current major, no `NgModule` boilerplate, fine-grained reactivity without Zone.js |
+| `@ngrx/signals` SignalStore | declarative stores with `withComputed`/`withMethods`, no effects/observables layer |
+| Native Federation (`@angular-architects` 22) | Nx 24 removed the `@nx/angular` host/remote generators; native-federation works with the esbuild application builder and needs no bundler lock-in |
+| PrimeNG 22 + Tailwind 4 | accessible components with the Aura preset and dark mode selector; Tailwind for layout utilities, `@custom-variant dark` wired to the same `.dark` class |
+| own D3 charts | chart libraries own the design; ~350 lines of typed scale math + `d3-selection` give exact control and unit-testable pure functions |
+| NestJS 12 + Prisma 6 | modular server with guards, pipes and Swagger decorators; Prisma gives a typed data layer and real migrations |
+| OpenAPI → `openapi-typescript` | the committed generated `schema.d.ts` is the client's compile-time contract |
+| Vitest (+ Playwright in CI) | one runner for Node libs, Nest specs and Angular specs via `@analogjs/vitest-angular` |
+
+## Auth & security
+
+- Passwords: `scrypt` from `node:crypto` with a per-user salt, compared in constant time.
+- Access token: JWT HS256, 15 minutes, sent as `Authorization: Bearer`.
+- Refresh token: 40-byte random opaque string; only its SHA-256 hash is stored. Refresh rotates the
+  token and revokes the presented one; reuse of a revoked token returns 401 and the client clears
+  its session. `POST /auth/logout` revokes the token server-side.
+- The client (`ApiClient`) single-flights concurrent refreshes and replays the original request once
+  with the new token, so a burst of parallel 401s produces exactly one refresh call.
+- Roles: `JwtAuthGuard` verifies the token, `RolesGuard` + `@Roles('FINANCE')` gate every mutation;
+  reads are available to both roles.
+- Input validation through a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`), DTOs use
+  `class-validator` limits, Prisma parameterizes every query, and CORS is limited to the three
+  frontend origins from `CORS_ORIGINS`.
+- Demo passwords are hard-coded in the seed and the login page hint on purpose: this is a portfolio
+  demo, not a production deployment.
+
+## Domain model
+
+`User (role VIEWER | FINANCE)` → `Account (CURRENT | SAVINGS | CREDIT | INVESTMENT, balanceMinor)`
+→ `Transaction (DEBIT | CREDIT | TRANSFER, amountMinor, account, counterAccount?, category?)`,
+plus `Category (INCOME | EXPENSE | TRANSFER)` and `SavingsGoal`. A transfer is a single row with
+`counterAccountId`, applied as a delta to both accounts in one Prisma transaction. Cash-flow
+analytics exclude transfers; net worth treats them as zero-sum, so moving money never invents
+income. Analytics endpoints (`/analytics/overview`, `/cash-flow`, `/categories`, `/net-worth`) run
+grouped SQL over the last N months. The seed generates ~600 transactions across 12 months for two
+users with a deterministic PRNG, so charts and tests are reproducible.
+
+## Testing
+
+99 Vitest tests across 9 projects, all runnable offline with the data layer mocked:
+
+| Project | Tests | What is covered |
+| --- | --- | --- |
+| `api` | 43 | password hashing, JWT guard, roles guard, DTO mapping, transaction/transfer rules, analytics pure helpers |
+| `charts` | 16 | scale math (ticks, domains, paths, bands, pie layout) and D3 DOM output of all three widgets |
+| `api-client` | 9 | bearer flow, error mapping, single-flight refresh + replay, session clearing, query building, `AuthStore` |
+| `utils` | 9 | money formatting and parsing edge cases |
+| `shell` | 7 | dashboard and goals stores (success and failure), `authGuard`/`anonGuard` redirects |
+| `domain-models` | 3 | signed amount rules |
+| `analytics` | 4 | analytics store loading, range change, period window, error state |
+| `accounts` | 5 | transactions store: init, page reset on filter change, category split, transfer refresh, mutation errors |
+| `ui` | 3 | `StatCardComponent` rendering, theme toggle and persistence |
+
+`@fd/api-client/testing` provides `createFakeApiClient`, so specs inject the real `ApiClient` token
+with stubbed methods instead of patching `fetch`.
+
+8 Playwright specs (`apps/e2e`) cover login success and failure, dashboard charts and category
+breakdown, goals, both remotes loading inside the shell, range switching, a real transfer through
+the dialog and filter reset. They run in CI against production builds served by
+`scripts/e2e-server.mjs` with a live seeded PostgreSQL.
+
+```bash
+pnpm run test          # all unit tests, offline
+pnpm exec nx run e2e:e2e   # needs: pnpm run build, postgres + API + scripts/e2e-server.mjs
+```
+
+## CI
+
+[`ci.yml`](.github/workflows/ci.yml) runs on every push and pull request:
+
+1. **quality** — `pnpm install --frozen-lockfile`, `prisma generate` + `prisma validate`, lint,
+   typecheck, unit tests, production build of all 10 projects, then regenerate the OpenAPI document
+   and the generated client and fail on any `git diff`.
+2. **e2e** (needs quality) — PostgreSQL 16 service, `prisma migrate deploy` + seed, production
+   build, API and the three static servers started, `/health` and `remoteEntry.json` polled until
+   ready, then Chromium Playwright run with the report uploaded as an artifact.
+
+## Quick start
+
+Requirements: Node ≥ 22, pnpm 10, Docker for PostgreSQL.
+
+```bash
+pnpm install
+cp apps/api/.env.example apps/api/.env
+docker compose up -d postgres
+pnpm run api:migrate && pnpm run api:seed
+pnpm exec nx serve api        # API on :3000, Swagger on /api/docs
+pnpm exec nx serve shell      # shell on :4200
+pnpm exec nx serve analytics  # analytics remote on :4201
+pnpm exec nx serve accounts   # accounts remote on :4202
+```
+
+Open <http://localhost:4200> and sign in with `finance@finance.local` / `DemoPass123!`
+(full access) or `viewer@finance.local` / `DemoPass123!` (read-only).
+
+## Development
+
+```bash
+pnpm run lint         # nx run-many -t lint (10 projects, boundary rules included)
+pnpm run typecheck    # tsc --noEmit for every project
+pnpm run test         # Vitest everywhere, no database needed
+pnpm run build        # production builds for shell/analytics/accounts/api
+pnpm run api:openapi  # regenerate libs/api-client/src/openapi.json from Nest decorators
+pnpm run api:client   # regenerate generated/schema.d.ts from that document
+pnpm run api:validate # prisma validate
+```
+
+Project map: `apps/shell`, `apps/analytics`, `apps/accounts`, `apps/api`, `apps/e2e`,
+`libs/{domain-models,utils,ui,charts,api-client}`.
+
+## Trade-offs & why not X
+
+- **Native Federation instead of the modern Nx MFE API.** Nx 24 dropped the
+  `@nx/angular:host`/`:remote` generators, and the replacement federation package targets
+  React/Angular with a different setup. Native Federation 22 matches Angular 22 and the esbuild
+  builder, and its `init` schematic produced working `build`/`serve` targets: chosen for a
+  working, documented variant rather than an aspirational one.
+- **CSR only, no SSR.** A federation runtime that resolves remotes through an import map in the
+  browser does not compose with Angular SSR/prerendering: the server bundle would need every remote
+  available at build time, which defeats independent deployment. SSR is on the roadmap behind a
+  shell-only gate.
+- **Custom auth instead of Passport.** Two grant types and two roles do not need Passport's strategy
+  indirection; `@nestjs/jwt` with two small guards keeps the dependency surface and the failure
+  modes visible.
+- **Prisma pinned to 6.19.** Prisma 7 refuses to install on Node 22.10 (its preinstall guard
+  requires 22.12+), so the workspace pins the 6.x line and the classic `PrismaClient` generator
+  without a driver adapter.
+- **`@nestjs/config` omitted.** Its peer range stops at Nest 11, so env loading is a 20-line
+  `dotenv` module with validated accessors in `apps/api/src/config/env.ts`.
+- **Fetch client instead of `HttpClient`.** The typed client is framework-agnostic and easy to fake
+  in Node specs; the interceptors it needs (auth header, refresh-and-replay) are a dozen lines.
+- **No SSR, no NgRx observables, no Storybook, no screenshots.** Each is defensible on its own; a
+  pet project with a week of budget ships the MFE runtime, the chart library and the typed contract
+  instead of breadth.
+
+## Roadmap
+
+- [ ] SSR for the shell route tree with remotes kept client-only.
+- [ ] Budgets/categories CRUD behind the `FINANCE` role.
+- [ ] Cypress- or Playwright-component tests for the chart widgets.
+- [ ] OpenTelemetry traces in the API and a slow-query budget test.
+- [ ] Web-worker offload for the net-worth projection with a larger seed.
+- [ ] Container images for the API and each frontend, plus a compose profile that runs all four.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Author
+
+Roman Kovalenko — [GitHub @ramach05](https://github.com/ramach05) ·
+[Telegram @ramach05](https://t.me/ramach05)
