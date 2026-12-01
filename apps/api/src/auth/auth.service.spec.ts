@@ -29,7 +29,7 @@ interface PrismaDouble {
 describe('AuthService', () => {
   let prismaDouble: PrismaDouble;
   let service: AuthService;
-  let storedTokens: { tokenHash: string; revokedAt: Date | null; expiresAt: Date; userId: string }[];
+  let storedTokens: { id: string; tokenHash: string; revokedAt: Date | null; expiresAt: Date; userId: string }[];
 
   beforeEach(() => {
     storedTokens = [];

@@ -2,7 +2,9 @@ import { Account, AccountType, Category, Transaction } from '@prisma/client';
 import { AccountDto } from '../../accounts/dto/account.dto';
 import { AccountRefDto, CategoryRefDto, TransactionDto } from '../../transactions/dto/transaction.dto';
 
-export function deltaForAccount(row: Transaction, accountId: string): number {
+type TransactionDeltaRow = Pick<Transaction, 'type' | 'amountMinor' | 'accountId' | 'counterAccountId'>;
+
+export function deltaForAccount(row: TransactionDeltaRow, accountId: string): number {
   switch (row.type) {
     case 'CREDIT':
       return row.amountMinor;

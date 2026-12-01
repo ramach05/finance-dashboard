@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ApiClient, AuthStore } from './index';
+import { ApiClient, AuthStore } from '../index';
 import { createFakeApiClient, fakeUser } from './testing';
 
 describe('AuthStore', () => {
