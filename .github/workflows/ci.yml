@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      checks: write
+      issues: write
     env:
       # prisma validate and the OpenAPI export resolve env vars without connecting to the database
       DATABASE_URL: postgresql://finance:finance@localhost:5432/finance_dashboard
@@ -67,11 +67,11 @@ jobs:
         shell: bash
         run: set -o pipefail; pnpm run test 2>&1 | tee /tmp/unit-tests.log
 
-      - name: Publish unit test output on failure
+      - name: Report unit test failure
         if: ${{ failure() && steps.unit_tests.outcome == 'failure' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/publish-ci-log.mjs /tmp/unit-tests.log 'Unit test failure output'
+        run: node scripts/report-ci-failure.mjs /tmp/unit-tests.log 'Unit tests'
 
       - name: Production build
         run: pnpm run build
@@ -89,7 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      checks: write
+      issues: write
     timeout-minutes: 25
     env:
       DATABASE_URL: postgresql://finance:finance@localhost:5432/finance_dashboard
@@ -140,11 +140,11 @@ jobs:
         shell: bash
         run: set -o pipefail; pnpm run build 2>&1 | tee /tmp/build.log
 
-      - name: Publish build output on failure
+      - name: Report build failure
         if: ${{ failure() && steps.build.outcome == 'failure' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/publish-ci-log.mjs /tmp/build.log 'E2E build failure output'
+        run: node scripts/report-ci-failure.mjs /tmp/build.log 'E2E build'
 
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
@@ -178,11 +178,11 @@ jobs:
         shell: bash
         run: set -o pipefail; pnpm exec nx run e2e:e2e 2>&1 | tee /tmp/playwright.log
 
-      - name: Publish Playwright output on failure
+      - name: Report Playwright failure
         if: ${{ failure() && steps.playwright.outcome == 'failure' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/publish-ci-log.mjs /tmp/playwright.log 'Playwright failure output'
+        run: node scripts/report-ci-failure.mjs /tmp/playwright.log 'Playwright smoke tests'
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
