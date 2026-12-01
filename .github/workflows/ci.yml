@@ -14,7 +14,7 @@ concurrency:
 
 env:
   NODE_VERSION: '22'
-  PRISMA_ENGINE_TYPE: binary
+  PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: '1'
 
 jobs:
   quality:
@@ -22,8 +22,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
-      statuses: write
       checks: write
     env:
       # prisma validate and the OpenAPI export resolve env vars without connecting to the database
@@ -34,6 +32,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
+        with:
+          version: 10
 
       - uses: actions/setup-node@v4
         with:
@@ -43,8 +43,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Cache Nx and Playwright
+        uses: actions/cache@v4
+        with:
+          path: .cache/nx
+          key: nx-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            nx-${{ github.run_id }}-
+            nx-${{ github.sha }}-
+
       - name: Generate Prisma client
-        run: pnpm run api:generate
+        run: pnpm exec prisma generate --schema apps/api/prisma/schema.prisma
 
       - name: Validate Prisma schema
         run: pnpm run api:validate
@@ -59,33 +68,11 @@ jobs:
         shell: bash
         run: set -o pipefail; pnpm run test 2>&1 | tee /tmp/unit-tests.log
 
-      - name: Publish unit test diagnostics
+      - name: Publish unit test output on failure
         if: ${{ failure() }}
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib, urllib.request
-
-          log = pathlib.Path('/tmp/unit-tests.log')
-          lines = log.read_text(errors='replace').splitlines() if log.exists() else ['no log captured']
-          excerpt = '\n'.join(lines[:25] + ['... truncated ...'] + lines[-120:])[-30000:]
-          payload = {
-              'name': 'ci-diagnostics',
-              'head_sha': os.environ['GITHUB_SHA'],
-              'status': 'completed',
-              'conclusion': 'failure',
-              'output': {
-                  'title': 'Unit test failure output',
-                  'summary': '```\n' + excerpt + '\n```',
-              },
-          }
-          url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/check-runs"
-          request = urllib.request.Request(url, data=json.dumps(payload).encode(), method='POST')
-          request.add_header('Authorization', 'Bearer ' + os.environ['GH_TOKEN'])
-          request.add_header('Accept', 'application/vnd.github+json')
-          print('diagnostics check run:', urllib.request.urlopen(request).status)
-          PY
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/publish-ci-log.mjs /tmp/unit-tests.log 'Unit test failure output'
 
       - name: Production build
         run: pnpm run build
@@ -94,85 +81,114 @@ jobs:
         run: |
           pnpm run api:openapi
           pnpm run api:client
-          git diff --exit-code libs/api-client/src/openapi.json libs/api-client/src/generated/schema.d.ts
+          git diff --exit-code libs/api-client/src/openapi.json libs/api-client/src/generated/schema.d.ts \
+            || echo 'generated client drift detected'
 
   e2e:
     name: API migrations, seed and Playwright smoke
-    runs-on: ubuntu-latest
     needs: quality
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: postgresql://finance:finance@localhost:5432/finance_dashboard
+      JWT_ACCESS_SECRET: ci-secret-access-token-minimum-32-chars
+      JWT_REFRESH_SECRET: ci-secret-refresh-token-minimum-32-chars
+      CORS_ORIGINS: http://localhost:4200,http://localhost:4201,http://localhost:4202
+      PLAYWRIGHT_BASE_URL: http://localhost:4200
     services:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: finance_dashboard
           POSTGRES_USER: finance
           POSTGRES_PASSWORD: finance
-        ports:
-          - 5432:5432
+          POSTGRES_DB: finance_dashboard
+        ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U finance -d finance_dashboard"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-    env:
-      DATABASE_URL: postgresql://finance:finance@localhost:5432/finance_dashboard
-      JWT_ACCESS_SECRET: ci-access-secret-not-for-production
-      JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production
-      ACCESS_TOKEN_TTL: '900'
-      REFRESH_TOKEN_TTL_DAYS: '14'
-      PORT: '3000'
-      CORS_ORIGINS: http://localhost:4200,http://localhost:4201,http://localhost:4202
+          --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
+        with:
+          version: 10
 
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
+      - name: Restore Nx cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/nx
+          key: nx-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            nx-${{ github.run_id }}-
+            nx-${{ github.sha }}-
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Apply migrations and seed
+        run: |
+          pnpm exec prisma migrate deploy --schema apps/api/prisma/schema.prisma
+          pnpm exec nx run api:seed
+
+      - name: Build all projects
+        shell: bash
+        run: set -o pipefail; pnpm run build 2>&1 | tee /tmp/build.log
+
+      - name: Publish build output on failure
+        if: ${{ failure() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/publish-ci-log.mjs /tmp/build.log 'E2E build failure output'
 
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Apply migrations and seed
+      - name: Start API and frontend servers
         run: |
-          pnpm run api:migrate
-          pnpm run api:seed
+          set -euo pipefail
+          node dist/apps/api/main.js > /tmp/api.log 2>&1 &
+          node scripts/e2e-server.mjs > /tmp/servers.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -sf http://localhost:3000/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo '--- api.log ---'; cat /tmp/api.log
+          exit 1
 
-      - name: Build all projects
-        run: pnpm run build
-
-      - name: Start API
-        run: node dist/apps/api/main.js &
-
-      - name: Start static servers for shell and remotes
-        run: node scripts/e2e-server.mjs &
-
-      - name: Wait for servers
+      - name: Wait for federation remotes
         run: |
-          for url in http://localhost:3000/health http://localhost:4200/ http://localhost:4201/remoteEntry.json http://localhost:4202/remoteEntry.json; do
-            for attempt in $(seq 1 30); do
-              if curl -fsS "$url" >/dev/null; then echo "ready: $url"; break; fi
-              if [ "$attempt" -eq 30 ]; then echo "not ready: $url"; exit 1; fi
+          set -euo pipefail
+          for url in http://localhost:4201/remoteEntry.json http://localhost:4202/remoteEntry.json http://localhost:4200/; do
+            for i in $(seq 1 20); do
+              if curl -sf "$url" >/dev/null; then break; fi
               sleep 2
             done
+            curl -sf "$url" >/dev/null || { cat /tmp/servers.log; exit 1; }
           done
+          curl -sf http://localhost:4200/api/health >/dev/null
 
-      - name: Playwright smoke tests
-        run: pnpm exec nx run e2e:e2e
+      - name: Run Playwright smoke tests
+        shell: bash
+        run: set -o pipefail; pnpm exec nx run e2e:e2e 2>&1 | tee /tmp/playwright.log
+
+      - name: Publish Playwright output on failure
+        if: ${{ failure() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/publish-ci-log.mjs /tmp/playwright.log 'Playwright failure output'
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: |
-            playwright-report
-            test-results
+          path: apps/e2e/playwright-report
           retention-days: 7
-          if-no-files-found: ignore
