@@ -51,7 +51,21 @@ jobs:
         run: pnpm run typecheck
 
       - name: Unit tests
-        run: pnpm run test
+        run: |
+          set +e
+          pnpm run test > /tmp/unit-tests.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/unit-tests.log
+          if [ "$status" -ne 0 ]; then
+            {
+              echo '### Unit tests failed (last 400 lines)'
+              echo '```'
+              tail -400 /tmp/unit-tests.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
 
       - name: Production build
         run: pnpm run build
