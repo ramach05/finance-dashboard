@@ -14,7 +14,7 @@ concurrency:
 
 env:
   NODE_VERSION: '22'
-  PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: '1'
+  CI_LOG_DIR: /tmp/fd-ci
 
 jobs:
   quality:
@@ -39,9 +39,9 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: node scripts/run-step.mjs install -- pnpm install --frozen-lockfile
 
-      - name: Cache Nx and Playwright
+      - name: Cache Nx
         uses: actions/cache@v4
         with:
           path: .cache/nx
@@ -51,37 +51,33 @@ jobs:
             nx-${{ github.sha }}-
 
       - name: Generate Prisma client
-        run: pnpm exec prisma generate --schema apps/api/prisma/schema.prisma
+        run: node scripts/run-step.mjs prisma-generate -- pnpm run api:generate
 
       - name: Validate Prisma schema
-        run: pnpm run api:validate
+        run: node scripts/run-step.mjs prisma-validate -- pnpm run api:validate
 
       - name: Lint
-        run: pnpm run lint
+        run: node scripts/run-step.mjs lint -- pnpm run lint
 
       - name: Typecheck
-        run: pnpm run typecheck
+        run: node scripts/run-step.mjs typecheck -- pnpm run typecheck
 
       - name: Unit tests
-        id: unit_tests
-        shell: bash
-        run: set -o pipefail; pnpm run test 2>&1 | tee /tmp/unit-tests.log
-
-      - name: Report unit test failure
-        if: ${{ failure() && steps.unit_tests.outcome == 'failure' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/report-ci-failure.mjs /tmp/unit-tests.log 'Unit tests'
+        run: node scripts/run-step.mjs unit-tests -- pnpm run test
 
       - name: Production build
-        run: pnpm run build
+        run: node scripts/run-step.mjs build -- pnpm run build
 
       - name: Generated OpenAPI client is up to date
-        run: |
-          pnpm run api:openapi
-          pnpm run api:client
-          git diff --exit-code libs/api-client/src/openapi.json libs/api-client/src/generated/schema.d.ts \
-            || echo 'generated client drift detected'
+        run: node scripts/run-step.mjs openapi-drift -- "pnpm run api:openapi && pnpm run api:client && git diff --exit-code libs/api-client/src/openapi.json libs/api-client/src/generated/schema.d.ts"
+
+      - name: Report job failure
+        if: ${{ failure() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JOB_NAME: quality
+          FAILED_STEPS: ${{ toJSON(steps) }}
+        run: node scripts/report-ci-failure.mjs
 
   e2e:
     name: API migrations, seed and Playwright smoke
@@ -90,13 +86,13 @@ jobs:
     permissions:
       contents: read
       issues: write
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       DATABASE_URL: postgresql://finance:finance@localhost:5432/finance_dashboard
       JWT_ACCESS_SECRET: ci-secret-access-token-minimum-32-chars
       JWT_REFRESH_SECRET: ci-secret-refresh-token-minimum-32-chars
       CORS_ORIGINS: http://localhost:4200,http://localhost:4201,http://localhost:4202
-      PLAYWRIGHT_BASE_URL: http://localhost:4200
+      E2E_BASE_URL: http://localhost:4200
     services:
       postgres:
         image: postgres:16
@@ -128,61 +124,22 @@ jobs:
             nx-${{ github.sha }}-
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: node scripts/run-step.mjs install -- pnpm install --frozen-lockfile
 
       - name: Apply migrations and seed
-        run: |
-          pnpm exec prisma migrate deploy --schema apps/api/prisma/schema.prisma
-          pnpm exec nx run api:seed
+        run: node scripts/run-step.mjs migrate-seed -- "pnpm run api:migrate && pnpm run api:seed"
 
       - name: Build all projects
-        id: build
-        shell: bash
-        run: set -o pipefail; pnpm run build 2>&1 | tee /tmp/build.log
-
-      - name: Report build failure
-        if: ${{ failure() && steps.build.outcome == 'failure' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/report-ci-failure.mjs /tmp/build.log 'E2E build'
+        run: node scripts/run-step.mjs build -- pnpm run build
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        run: node scripts/run-step.mjs playwright-install -- pnpm exec playwright install --with-deps chromium
 
       - name: Start API and frontend servers
-        run: |
-          set -euo pipefail
-          node dist/apps/api/main.js > /tmp/api.log 2>&1 &
-          node scripts/e2e-server.mjs > /tmp/servers.log 2>&1 &
-          for i in $(seq 1 40); do
-            if curl -sf http://localhost:3000/health >/dev/null; then exit 0; fi
-            sleep 2
-          done
-          echo '--- api.log ---'; cat /tmp/api.log
-          exit 1
-
-      - name: Wait for federation remotes
-        run: |
-          set -euo pipefail
-          for url in http://localhost:4201/remoteEntry.json http://localhost:4202/remoteEntry.json http://localhost:4200/; do
-            for i in $(seq 1 20); do
-              if curl -sf "$url" >/dev/null; then break; fi
-              sleep 2
-            done
-            curl -sf "$url" >/dev/null || { cat /tmp/servers.log; exit 1; }
-          done
-          curl -sf http://localhost:4200/api/health >/dev/null
+        run: node scripts/run-step.mjs start-services -- node scripts/start-services.mjs
 
       - name: Run Playwright smoke tests
-        id: playwright
-        shell: bash
-        run: set -o pipefail; pnpm exec nx run e2e:e2e 2>&1 | tee /tmp/playwright.log
-
-      - name: Report Playwright failure
-        if: ${{ failure() && steps.playwright.outcome == 'failure' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/report-ci-failure.mjs /tmp/playwright.log 'Playwright smoke tests'
+        run: node scripts/run-step.mjs playwright -- pnpm exec nx run e2e:e2e
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
@@ -191,3 +148,11 @@ jobs:
           name: playwright-report
           path: apps/e2e/playwright-report
           retention-days: 7
+
+      - name: Report job failure
+        if: ${{ failure() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JOB_NAME: e2e
+          FAILED_STEPS: ${{ toJSON(steps) }}
+        run: node scripts/report-ci-failure.mjs
