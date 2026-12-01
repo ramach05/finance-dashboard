@@ -1,0 +1,13 @@
+{
+  "name": "charts",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/charts/src",
+  "prefix": "fd",
+  "projectType": "library",
+  "tags": [
+    "type:charts",
+    "scope:shared"
+  ],
+  "// targets": "to see all targets run: nx show project charts --web",
+  "targets": {}
+}
