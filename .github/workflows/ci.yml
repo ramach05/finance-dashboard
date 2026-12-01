@@ -20,6 +20,11 @@ jobs:
   quality:
     name: Lint, typecheck, unit tests, build
     runs-on: ubuntu-latest
+    env:
+      # prisma validate and the OpenAPI export resolve env vars without connecting to the database
+      DATABASE_URL: postgresql://finance:finance@localhost:5432/finance_dashboard
+      JWT_ACCESS_SECRET: ci-placeholder-access-secret
+      JWT_REFRESH_SECRET: ci-placeholder-refresh-secret
     steps:
       - uses: actions/checkout@v4
 
