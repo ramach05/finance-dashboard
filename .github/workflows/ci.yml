@@ -65,11 +65,12 @@ jobs:
         run: pnpm run typecheck
 
       - name: Unit tests
+        id: unit_tests
         shell: bash
         run: set -o pipefail; pnpm run test 2>&1 | tee /tmp/unit-tests.log
 
       - name: Publish unit test output on failure
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.unit_tests.outcome == 'failure' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/publish-ci-log.mjs /tmp/unit-tests.log 'Unit test failure output'
@@ -139,11 +140,12 @@ jobs:
           pnpm exec nx run api:seed
 
       - name: Build all projects
+        id: build
         shell: bash
         run: set -o pipefail; pnpm run build 2>&1 | tee /tmp/build.log
 
       - name: Publish build output on failure
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.build.outcome == 'failure' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/publish-ci-log.mjs /tmp/build.log 'E2E build failure output'
@@ -176,11 +178,12 @@ jobs:
           curl -sf http://localhost:4200/api/health >/dev/null
 
       - name: Run Playwright smoke tests
+        id: playwright
         shell: bash
         run: set -o pipefail; pnpm exec nx run e2e:e2e 2>&1 | tee /tmp/playwright.log
 
       - name: Publish Playwright output on failure
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.playwright.outcome == 'failure' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/publish-ci-log.mjs /tmp/playwright.log 'Playwright failure output'
