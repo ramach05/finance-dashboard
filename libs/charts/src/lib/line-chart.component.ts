@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, PLATFORM_ID, computed, effect, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, PLATFORM_ID, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { select } from 'd3-selection';
 import { areaPath, bandPositions, DEFAULT_PADDING, linePath, linearScale, yDomainForSeries, type ChartSeries } from './chart-scales';
@@ -31,9 +31,9 @@ export class LineChartComponent implements OnDestroy {
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   private readonly isBrowser = inject(PLATFORM_ID);
   private resizeObserver: ResizeObserver | null = null;
-  private width = 640;
+  private readonly width = signal(640);
 
-  protected readonly viewBox = computed(() => `0 0 ${this.width} ${this.height()}`);
+  protected readonly viewBox = computed(() => `0 0 ${this.width()} ${this.height()}`);
 
   constructor() {
     effect(() => {
@@ -50,9 +50,9 @@ export class LineChartComponent implements OnDestroy {
           return;
         }
         this.resizeObserver = new ResizeObserver((entries) => {
-          const next = Math.round(entries[0]?.contentRect.width ?? this.width);
-          if (next > 0 && next !== this.width) {
-            this.width = next;
+          const next = Math.round(entries[0]?.contentRect.width ?? this.width());
+          if (next > 0 && next !== this.width()) {
+            this.width.set(next);
             this.render();
           }
         });
@@ -76,7 +76,7 @@ export class LineChartComponent implements OnDestroy {
     }
     const data = this.series();
     const { top, right, bottom, left } = DEFAULT_PADDING;
-    const innerW = Math.max(10, this.width - left - right);
+    const innerW = Math.max(10, this.width() - left - right);
     const innerH = Math.max(10, this.height() - top - bottom);
 
     const [minY, maxY] = yDomainForSeries(data);

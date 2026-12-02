@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, PLATFORM_ID, computed, effect, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, PLATFORM_ID, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { select } from 'd3-selection';
 import { pieArcPaths, type PieSlice } from './chart-scales';
@@ -30,10 +30,10 @@ export class PieChartComponent implements OnDestroy {
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   private readonly isBrowser = inject(PLATFORM_ID);
   private resizeObserver: ResizeObserver | null = null;
-  private width = 320;
+  private readonly width = signal(320);
 
   protected readonly total = computed(() => this.slices().reduce((sum, s) => sum + Math.max(0, s.value), 0));
-  protected readonly viewBox = computed(() => `0 0 ${this.width} ${this.height()}`);
+  protected readonly viewBox = computed(() => `0 0 ${this.width()} ${this.height()}`);
 
   constructor() {
     effect(() => {
@@ -51,9 +51,9 @@ export class PieChartComponent implements OnDestroy {
           return;
         }
         this.resizeObserver = new ResizeObserver((entries) => {
-          const next = Math.round(entries[0]?.contentRect.width ?? this.width);
-          if (next > 0 && next !== this.width) {
-            this.width = next;
+          const next = Math.round(entries[0]?.contentRect.width ?? this.width());
+          if (next > 0 && next !== this.width()) {
+            this.width.set(next);
             this.render();
           }
         });
@@ -76,12 +76,12 @@ export class PieChartComponent implements OnDestroy {
       return;
     }
     const size = this.height();
-    const radius = Math.min(this.width, size) / 2 - 8;
+    const radius = Math.min(this.width(), size) / 2 - 8;
     const arcs = pieArcPaths(this.slices(), radius * 0.62, radius);
 
     const g = svg
       .select<SVGGElement>('g.fd-slices')
-      .attr('transform', `translate(${this.width / 2},${size / 2})`);
+      .attr('transform', `translate(${this.width() / 2},${size / 2})`);
     g.selectAll('*').remove();
     for (const arc of arcs) {
       const path = g.append('path').attr('d', arc.d).attr('fill', arc.slice.color);
@@ -89,7 +89,7 @@ export class PieChartComponent implements OnDestroy {
     }
     svg
       .select('text.fd-center')
-      .attr('x', this.width / 2)
+      .attr('x', this.width() / 2)
       .attr('y', size / 2)
       .text(this.centerLabel());
   }

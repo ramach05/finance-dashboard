@@ -68,3 +68,55 @@ describe('BarChartComponent', () => {
     expect(rects.length).toBe(6);
   });
 });
+
+describe('resize handling', () => {
+  class StubResizeObserver implements ResizeObserver {
+    private readonly targets: Element[] = [];
+
+    constructor(private readonly callback: ResizeObserverCallback) {
+      observers.push(this);
+    }
+
+    observe(target: Element): void {
+      this.targets.push(target);
+    }
+
+    unobserve(target: Element): void {
+      this.targets.splice(this.targets.indexOf(target), 1);
+    }
+
+    disconnect(): void {
+      this.targets.length = 0;
+    }
+
+    emit(width: number): void {
+      this.callback([{ contentRect: { width } } as ResizeObserverEntry], this);
+    }
+  }
+
+  const observers: StubResizeObserver[] = [];
+
+  it('keeps viewBox in sync with the measured host width', async () => {
+    observers.length = 0;
+    const nativeResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = StubResizeObserver;
+
+    try {
+      const fixture = await TestBed.createComponent(BarChartComponent);
+      fixture.componentRef.setInput('series', series);
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      fixture.detectChanges();
+
+      const svg = (fixture.nativeElement as HTMLElement).querySelector('svg');
+      expect(svg?.getAttribute('viewBox')).toBe('0 0 640 240');
+
+      observers[0]?.emit(900);
+      fixture.detectChanges();
+
+      expect(svg?.getAttribute('viewBox')).toBe('0 0 900 240');
+    } finally {
+      globalThis.ResizeObserver = nativeResizeObserver;
+    }
+  });
+});
