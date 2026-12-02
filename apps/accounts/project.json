@@ -122,7 +122,8 @@
         }
       },
       "options": {
-        "port": 4202
+        "port": 4202,
+        "proxyConfig": "apps/accounts/proxy.conf.json"
       }
     },
     "typecheck": {
