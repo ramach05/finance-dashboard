@@ -36,10 +36,12 @@ export function buildTransactionWhere(userId: string, q: TransactionQueryDto): P
   return where;
 }
 
-export function buildTransactionOrderBy(q: TransactionQueryDto): Prisma.TransactionOrderByWithRelationInput {
+/** Сортировка списка: выборка по дате нестабильна в пределах одного дня, поэтому добавлен
+ * второй ключ, иначе строки переставляются между страницами. */
+export function buildTransactionOrderBy(q: TransactionQueryDto): Prisma.TransactionOrderByWithRelationInput[] {
   const field = q.sortBy ?? 'occurredAt';
   const dir = q.sortDir ?? 'desc';
-  return { [field]: dir };
+  return [{ [field]: dir }, { createdAt: dir }];
 }
 
 @Injectable()

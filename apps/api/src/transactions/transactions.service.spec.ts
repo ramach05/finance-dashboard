@@ -78,11 +78,14 @@ describe('buildTransactionWhere', () => {
 
 describe('buildTransactionOrderBy', () => {
   it('defaults to newest first', () => {
-    expect(buildTransactionOrderBy(new TransactionQueryDto())).toEqual({ occurredAt: 'desc' });
+    expect(buildTransactionOrderBy(new TransactionQueryDto())).toEqual([{ occurredAt: 'desc' }, { createdAt: 'desc' }]);
   });
 
   it('honors amount asc', () => {
-    expect(buildTransactionOrderBy({ ...new TransactionQueryDto(), sortBy: 'amount', sortDir: 'asc' })).toEqual({ amount: 'asc' });
+    expect(buildTransactionOrderBy({ ...new TransactionQueryDto(), sortBy: 'amount', sortDir: 'asc' })).toEqual([
+      { amount: 'asc' },
+      { createdAt: 'asc' },
+    ]);
   });
 });
 
