@@ -14,7 +14,7 @@
     "api:openapi": "ts-node --transpileOnly --project apps/api/tsconfig.app.json apps/api/scripts/export-openapi.ts",
     "api:client": "openapi-typescript libs/api-client/src/openapi.json -o libs/api-client/src/generated/schema.d.ts",
     "e2e:server": "node scripts/e2e-server.mjs",
-  "docs:screenshots": "node scripts/capture-screenshots.mjs"
+    "docs:screenshots": "node scripts/capture-screenshots.mjs"
   },
   "private": true,
   "pnpm": {
@@ -120,5 +120,8 @@
     "primeng": "^22.1.6",
     "reflect-metadata": "^0.2.0",
     "rxjs": "~7.8.0"
+  },
+  "prisma": {
+    "seed": "tsx apps/api/prisma/seed.ts"
   }
 }

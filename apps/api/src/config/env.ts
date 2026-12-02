@@ -1,5 +1,4 @@
 import { config as loadDotenv } from 'dotenv';
-import { resolve } from 'node:path';
 
 export interface ApiEnv {
   databaseUrl: string;
@@ -7,6 +6,7 @@ export interface ApiEnv {
   jwtRefreshSecret: string;
   accessTokenTtlSec: number;
   refreshTokenTtlDays: number;
+  host: string;
   port: number;
   corsOrigins: string[];
   isProduction: boolean;
@@ -19,7 +19,6 @@ export function env(): ApiEnv {
     return cached;
   }
   loadDotenv();
-  loadDotenv({ path: resolve(process.cwd(), 'apps/api/.env') });
 
   const isProduction = process.env.NODE_ENV === 'production';
   if (isProduction && (!process.env.JWT_ACCESS_SECRET || process.env.JWT_ACCESS_SECRET.includes('change-me'))) {
@@ -32,6 +31,7 @@ export function env(): ApiEnv {
     jwtRefreshSecret: process.env.JWT_REFRESH_SECRET ?? 'dev-refresh-secret-change-me',
     accessTokenTtlSec: Number(process.env.ACCESS_TOKEN_TTL ?? 900),
     refreshTokenTtlDays: Number(process.env.REFRESH_TOKEN_TTL_DAYS ?? 14),
+    host: process.env.HOST ?? '127.0.0.1',
     port: Number(process.env.PORT ?? 3000),
     corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:4200').split(',').map((o) => o.trim()),
     isProduction,
