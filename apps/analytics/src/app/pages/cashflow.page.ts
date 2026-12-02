@@ -63,7 +63,7 @@ export class CashflowPage implements OnInit {
     { label: '12 месяцев', value: 12 },
   ];
 
-  protected readonly compact = (v: number) => formatMoneyCompact(v * 100);
+  protected readonly compact = formatMoneyCompact;
 
   protected readonly totals = computed(() =>
     this.store.cashFlow().reduce(

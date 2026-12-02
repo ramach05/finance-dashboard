@@ -100,7 +100,7 @@ import { DashboardStore } from '../dashboard.store';
 export class DashboardPage implements OnInit {
   protected readonly store = inject(DashboardStore);
 
-  protected readonly compactMoney = (v: number) => formatMoneyCompact(v);
+  protected readonly compactMoney = formatMoneyCompact;
 
   protected readonly signedDelta = computed(() => {
     const delta = this.store.overview()?.monthDeltaMinor ?? 0;
@@ -110,7 +110,7 @@ export class DashboardPage implements OnInit {
   protected readonly cashFlowSeries = computed<ChartSeries[]>(() => {
     const flow = this.store.cashFlow();
     const toPoints = (pick: (p: (typeof flow)[number]) => number) =>
-      flow.map((p) => ({ label: formatMonthLabel(p.month), value: pick(p) / 100 }));
+      flow.map((p) => ({ label: formatMonthLabel(p.month), value: pick(p) }));
     return [
       { id: 'income', name: 'Доход', color: '#10b981', points: toPoints((p) => p.incomeMinor) },
       { id: 'expense', name: 'Расход', color: '#f43f5e', points: toPoints((p) => p.expenseMinor) },
@@ -122,7 +122,7 @@ export class DashboardPage implements OnInit {
       id: 'net',
       name: 'Активы',
       color: '#6366f1',
-      points: this.store.netWorth().map((p) => ({ label: formatMonthLabel(p.month), value: p.balanceMinor / 100 })),
+      points: this.store.netWorth().map((p) => ({ label: formatMonthLabel(p.month), value: p.balanceMinor })),
     },
   ]);
 

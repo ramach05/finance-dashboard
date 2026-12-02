@@ -79,10 +79,10 @@ export class CategoriesPage implements OnInit {
     { label: '365 дней', value: 365 },
   ];
 
-  protected readonly compact = (v: number) => formatMoneyCompact(v * 100);
+  protected readonly compact = formatMoneyCompact;
 
   protected readonly pieSlices = computed<PieSlice[]>(() =>
-    this.store.categories().map((c) => ({ id: c.categoryId, label: c.name, value: c.totalMinor / 100, color: c.color })),
+    this.store.categories().map((c) => ({ id: c.categoryId, label: c.name, value: c.totalMinor, color: c.color })),
   );
 
   protected readonly centerLabel = computed(() => formatMoneyCompact(this.store.categories().reduce((s, c) => s + c.totalMinor, 0)));
