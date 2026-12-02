@@ -35,10 +35,7 @@ integer kopecks end to end; auth is JWT access + rotating hashed refresh tokens 
 
 Every image comes from a production build: `pnpm run docs:screenshots` runs the same Playwright
 browser against the served bundles ([scripts/capture-screenshots.mjs](scripts/capture-screenshots.mjs)),
-so a screenshot cannot drift from the app silently. The red badge in the corner is PrimeUI's own
-"Invalid PrimeUI License" notice: PrimeNG 22 ships as PrimeUI and verifies a license key at runtime.
-This demo registers none, and the badge is left in the images on purpose; a real deployment passes
-its key to `providePrimeNG({ license })`.
+so a screenshot cannot drift from the app silently.
 
 ## Engineering highlights
 
@@ -129,7 +126,7 @@ Native Federation is used at runtime rather than at bundle time:
 | Angular 22, standalone, signals, zoneless | current major, no `NgModule` boilerplate, fine-grained reactivity without Zone.js |
 | `@ngrx/signals` SignalStore | declarative stores with `withComputed`/`withMethods`, no effects/observables layer |
 | Native Federation (`@angular-architects` 22) | Nx 24 removed the `@nx/angular` host/remote generators; native-federation works with the esbuild application builder and needs no bundler lock-in |
-| PrimeNG 22 + Tailwind 4 | accessible components with the Aura preset and dark mode selector; Tailwind for layout utilities, `@custom-variant dark` wired to the same `.dark` class; PrimeNG 22 ships as PrimeUI and verifies a license key at runtime, so a deployment passes its key to `providePrimeNG({ license })` |
+| PrimeNG 21 + Tailwind 4 | accessible components with the Aura preset and dark mode selector; Tailwind for layout utilities, `@custom-variant dark` wired to the same `.dark` class |
 | own D3 charts | chart libraries own the design; ~350 lines of typed scale math + `d3-selection` give exact control and unit-testable pure functions |
 | NestJS 12 + Prisma 6 | modular server with guards, pipes and Swagger decorators; Prisma gives a typed data layer and real migrations |
 | OpenAPI → `openapi-typescript` | the committed generated `schema.d.ts` is the client's compile-time contract |
@@ -263,6 +260,10 @@ Project map: `apps/shell`, `apps/analytics`, `apps/accounts`, `apps/api`, `apps/
 - **Custom auth instead of Passport.** Two grant types and two roles do not need Passport's strategy
   indirection; `@nestjs/jwt` with two small guards keeps the dependency surface and the failure
   modes visible.
+- **PrimeNG pinned to 21.1.** Version 22 ships as PrimeUI and requires a runtime license key; a
+  public demo project gets a red "Invalid PrimeUI License" badge without one, so the workspace stays
+  on the last 21.x release and drops the key check along with the noise. The 21.x peer range is
+  Angular 21, resolved to the workspace's Angular 22 through pnpm `overrides`.
 - **Prisma pinned to 6.19.** Prisma 7 refuses to install on Node 22.10 (its preinstall guard
   requires 22.12+), so the workspace pins the 6.x line and the classic `PrismaClient` generator
   without a driver adapter.
@@ -270,7 +271,7 @@ Project map: `apps/shell`, `apps/analytics`, `apps/accounts`, `apps/api`, `apps/
   `dotenv` module with validated accessors in `apps/api/src/config/env.ts`.
 - **Fetch client instead of `HttpClient`.** The typed client is framework-agnostic and easy to fake
   in Node specs; the interceptors it needs (auth header, refresh-and-replay) are a dozen lines.
-- **No SSR, no NgRx observables, no Storybook, no screenshots.** Each is defensible on its own; a
+- **No SSR, no NgRx observables, no Storybook.** Each is defensible on its own; a
   pet project with a week of budget ships the MFE runtime, the chart library and the typed contract
   instead of breadth.
 
