@@ -18,6 +18,14 @@
   },
   "private": true,
   "pnpm": {
+    "overrides": {
+      "@angular/cdk": "$@angular/cdk",
+      "@angular/common": "$@angular/common",
+      "@angular/core": "$@angular/core",
+      "@angular/forms": "$@angular/forms",
+      "@angular/platform-browser": "$@angular/platform-browser",
+      "@angular/router": "$@angular/router"
+    },
     "onlyBuiltDependencies": [
       "@nestjs/core",
       "@parcel/watcher",
@@ -105,7 +113,7 @@
     "@nestjs/platform-express": "^12.0.0",
     "@nestjs/swagger": "^12.1.3",
     "@ngrx/signals": "^22.0.1",
-    "@primeuix/themes": "^3.1.1",
+    "@primeuix/themes": "^2.0.3",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "6.19.3",
     "chart.js": "^4.6.2",
@@ -117,7 +125,7 @@
     "es-module-shims": "^2.8.4",
     "pg": "^8.23.1",
     "primeicons": "^8.1.0",
-    "primeng": "^22.1.6",
+    "primeng": "^21.1.10",
     "reflect-metadata": "^0.2.0",
     "rxjs": "~7.8.0"
   },
