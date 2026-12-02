@@ -1,4 +1,4 @@
-import { EnvironmentProviders, InjectionToken, inject, makeEnvironmentProviders } from '@angular/core';
+import { EnvironmentProviders, Injectable, InjectionToken, inject, makeEnvironmentProviders } from '@angular/core';
 import type {
   Account,
   AuthTokens,
@@ -29,6 +29,10 @@ export interface RequestOptions {
   skipRefresh?: boolean;
 }
 
+@Injectable({
+  providedIn: 'root',
+  useFactory: () => new ApiClient(inject(API_BASE_URL)),
+})
 export class ApiClient {
   readonly baseUrl: string;
 
