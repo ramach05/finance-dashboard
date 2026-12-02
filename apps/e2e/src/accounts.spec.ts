@@ -52,6 +52,7 @@ test('accounts remote lists transactions and supports transfer', async ({ page }
   await page.getByTestId('transfer-description').fill('Перевод из e2e');
   await page.getByTestId('transfer-submit').click();
 
+  await selectOption(page, 'filter-type', 'Перевод');
   await expect(page.getByTestId('transactions-table')).toContainText('Перевод из e2e', { timeout: 20_000 });
 });
 
