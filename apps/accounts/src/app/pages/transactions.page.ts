@@ -97,7 +97,7 @@ import { TransferFormComponent } from '../transfer-form.component';
         [paginator]="false"
         styleClass="w-full text-sm"
       >
-        <ng-template pTemplate="header">
+        <ng-template #header>
           <tr class="text-left">
             <th class="p-3 font-medium">
               <button type="button" class="inline-flex items-center gap-1" (click)="toggleSort('occurredAt')" data-testid="sort-date">
@@ -118,7 +118,7 @@ import { TransferFormComponent } from '../transfer-form.component';
             </th>
           </tr>
         </ng-template>
-        <ng-template pTemplate="body" let-tx>
+        <ng-template #body let-tx>
           <tr class="border-t border-surface-200 dark:border-surface-800">
             <td class="p-3 whitespace-nowrap">{{ formatDate(tx.occurredAt) }}</td>
             <td class="p-3">
@@ -135,7 +135,7 @@ import { TransferFormComponent } from '../transfer-form.component';
             <td class="p-3 text-right"><fd-money-diff [amountMinor]="signed(tx)" /></td>
           </tr>
         </ng-template>
-        <ng-template pTemplate="emptymessage">
+        <ng-template #emptymessage>
           <tr>
             <td colspan="5" class="p-6 text-center opacity-60">
               @if (store.loading()) {
