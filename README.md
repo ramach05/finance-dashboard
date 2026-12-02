@@ -13,18 +13,32 @@ integer kopecks end to end; auth is JWT access + rotating hashed refresh tokens 
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2022-3c873a)](.nvmrc)
 [![pnpm](https://img.shields.io/badge/pnpm-10.15-orange)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)](tsconfig.base.json)
-[![Tests](https://img.shields.io/badge/tests-99%20Vitest%20%2B%208%20Playwright-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/tests-100%20Vitest%20%2B%208%20Playwright-brightgreen)](#testing)
 [![Angular](https://img.shields.io/badge/Angular-22%20zoneless%20%2B%20signals-DD0031)](apps/shell)
 [![Nx](https://img.shields.io/badge/Nx-24-143055)](nx.json)
 
-**Contents**: [Highlights](#engineering-highlights) · [Features](#features) ·
+**Contents**: [Screens](#screens) · [Highlights](#engineering-highlights) · [Features](#features) ·
 [Architecture](#architecture) · [Module federation runtime](#module-federation-runtime) ·
 [Stack & why](#stack--why) · [Auth & security](#auth--security) · [Domain model](#domain-model) ·
 [Testing](#testing) · [CI](#ci) · [Quick start](#quick-start) · [Development](#development) ·
 [Trade-offs](#trade-offs--why-not-x) · [Roadmap](#roadmap) · [Author](#author)
 
-> Screenshots are intentionally absent: this repo does not ship images of UI it cannot verify in
-> CI. The [Playwright suite](apps/e2e/src) is the executable description of every screen.
+## Screens
+
+| Dashboard | Dashboard, dark theme |
+| --- | --- |
+| ![Dashboard with balance cards, income and expense bars, net worth chart](docs/screenshots/dashboard.png) | ![The same dashboard in the dark theme](docs/screenshots/dashboard-dark.png) |
+| **Cash flow analytics (remote)** | **Category breakdown (remote)** |
+| ![Cash flow and net worth charts served by the analytics remote](docs/screenshots/analytics-cashflow.png) | ![Category pie chart and share list served by the analytics remote](docs/screenshots/analytics-categories.png) |
+| **Transactions (remote)** | **Transfer dialog** |
+| ![Server-side paginated transaction table with filters](docs/screenshots/transactions.png) | ![Transfer form of the accounts remote](docs/screenshots/transfer-dialog.png) |
+
+Every image comes from a production build: `pnpm run docs:screenshots` runs the same Playwright
+browser against the served bundles ([scripts/capture-screenshots.mjs](scripts/capture-screenshots.mjs)),
+so a screenshot cannot drift from the app silently. The red badge in the corner is PrimeUI's own
+"Invalid PrimeUI License" notice: PrimeNG 22 ships as PrimeUI and verifies a license key at runtime.
+This demo registers none, and the badge is left in the images on purpose; a real deployment passes
+its key to `providePrimeNG({ license })`.
 
 ## Engineering highlights
 
@@ -39,7 +53,8 @@ integer kopecks end to end; auth is JWT access + rotating hashed refresh tokens 
 - **Charts without a charting framework.** `libs/charts` renders SVG through `d3-selection` with
   its own pure scale helpers (`linearScale`, `niceTicks`, `bandPositions`, `pieLayout`) that are
   unit-tested independently of Angular, plus three typed widgets: `fd-line-chart`,
-  `fd-bar-chart`, `fd-pie-chart`.
+  `fd-bar-chart`, `fd-pie-chart`. Series carry money in minor units (kopecks); only the axis
+  formatter converts them into readable currency.
 - **One contract from Postgres to the table row.** Prisma schema → NestJS DTOs with
   `class-validator` → Swagger → `libs/api-client/src/openapi.json` → `openapi-typescript`
   generated `schema.d.ts` (committed). CI regenerates it and fails on any drift.
@@ -91,7 +106,10 @@ Native Federation is used at runtime rather than at bundle time:
 
 1. Each app has a `federation.config.mjs` listing shared packages (`@angular/*`, `rxjs`,
    `primeng`, `@ngrx/signals`) as singletons with `strictVersion` and `requiredVersion: 'auto'`,
-   derived from `package.json`.
+   derived from `package.json`. `@angular/*` and `primeng` share their secondary entry points too
+   (`includeSecondaries: { keepAll: true }`). PrimeNG keeps the generated theme in module state, so
+   a remote that pulled in its own copy of `primeng/*` rendered its controls without any `--p-*`
+   variables, that is, without styling.
 2. `nx build <app>` first runs `native-federation:build`, which emits `remoteEntry.json` and
    per-file shared metadata instead of a single webpack container.
 3. The shell's `main.ts` calls `initFederation('/assets/federation.manifest.json')` before
@@ -111,7 +129,7 @@ Native Federation is used at runtime rather than at bundle time:
 | Angular 22, standalone, signals, zoneless | current major, no `NgModule` boilerplate, fine-grained reactivity without Zone.js |
 | `@ngrx/signals` SignalStore | declarative stores with `withComputed`/`withMethods`, no effects/observables layer |
 | Native Federation (`@angular-architects` 22) | Nx 24 removed the `@nx/angular` host/remote generators; native-federation works with the esbuild application builder and needs no bundler lock-in |
-| PrimeNG 22 + Tailwind 4 | accessible components with the Aura preset and dark mode selector; Tailwind for layout utilities, `@custom-variant dark` wired to the same `.dark` class |
+| PrimeNG 22 + Tailwind 4 | accessible components with the Aura preset and dark mode selector; Tailwind for layout utilities, `@custom-variant dark` wired to the same `.dark` class; PrimeNG 22 ships as PrimeUI and verifies a license key at runtime, so a deployment passes its key to `providePrimeNG({ license })` |
 | own D3 charts | chart libraries own the design; ~350 lines of typed scale math + `d3-selection` give exact control and unit-testable pure functions |
 | NestJS 12 + Prisma 6 | modular server with guards, pipes and Swagger decorators; Prisma gives a typed data layer and real migrations |
 | OpenAPI → `openapi-typescript` | the committed generated `schema.d.ts` is the client's compile-time contract |
@@ -142,17 +160,17 @@ plus `Category (INCOME | EXPENSE | TRANSFER)` and `SavingsGoal`. A transfer is a
 `counterAccountId`, applied as a delta to both accounts in one Prisma transaction. Cash-flow
 analytics exclude transfers; net worth treats them as zero-sum, so moving money never invents
 income. Analytics endpoints (`/analytics/overview`, `/cash-flow`, `/categories`, `/net-worth`) run
-grouped SQL over the last N months. The seed generates ~600 transactions across 12 months for two
+grouped SQL over the last N months. The seed generates ~900 transactions across 12 months for two
 users with a deterministic PRNG, so charts and tests are reproducible.
 
 ## Testing
 
-99 Vitest tests across 9 projects, all runnable offline with the data layer mocked:
+100 Vitest tests across 9 projects, all runnable offline with the data layer mocked:
 
 | Project | Tests | What is covered |
 | --- | --- | --- |
 | `api` | 43 | password hashing, JWT guard, roles guard, DTO mapping, transaction/transfer rules, analytics pure helpers |
-| `charts` | 16 | scale math (ticks, domains, paths, bands, pie layout) and D3 DOM output of all three widgets |
+| `charts` | 17 | scale math (ticks, domains, paths, bands, pie layout) and D3 DOM output of all three widgets |
 | `api-client` | 9 | bearer flow, error mapping, single-flight refresh + replay, session clearing, query building, `AuthStore` |
 | `utils` | 9 | money formatting and parsing edge cases |
 | `shell` | 7 | dashboard and goals stores (success and failure), `authGuard`/`anonGuard` redirects |
@@ -164,7 +182,7 @@ users with a deterministic PRNG, so charts and tests are reproducible.
 `@fd/api-client/testing` provides `createFakeApiClient`, so specs inject the real `ApiClient` token
 with stubbed methods instead of patching `fetch`.
 
-8 Playwright specs (`apps/e2e`) cover login success and failure, dashboard charts and category
+Eight Playwright tests in two spec files (`apps/e2e`) cover login success and failure, dashboard charts and category
 breakdown, goals, both remotes loading inside the shell, range switching, a real transfer through
 the dialog and filter reset. They run in CI against production builds served by
 `scripts/e2e-server.mjs` with a live seeded PostgreSQL.
@@ -182,8 +200,12 @@ pnpm exec nx run e2e:e2e   # needs: pnpm run build, postgres + API + scripts/e2e
    typecheck, unit tests, production build of all 10 projects, then regenerate the OpenAPI document
    and the generated client and fail on any `git diff`.
 2. **e2e** (needs quality) — PostgreSQL 16 service, `prisma migrate deploy` + seed, production
-   build, API and the three static servers started, `/health` and `remoteEntry.json` polled until
-   ready, then Chromium Playwright run with the report uploaded as an artifact.
+   build, API and the three static servers started by `scripts/start-services.mjs`, `/health` and
+   `remoteEntry.json` polled until ready, then Chromium Playwright run with the HTML report
+   uploaded as an artifact.
+3. Every command step runs through `scripts/run-step.mjs`, which keeps its own log file, and a
+   failing job opens an issue containing those logs. CI output stays readable without Actions
+   log access.
 
 ## Quick start
 
@@ -191,7 +213,7 @@ Requirements: Node ≥ 22, pnpm 10, Docker for PostgreSQL.
 
 ```bash
 pnpm install
-cp apps/api/.env.example apps/api/.env
+cp .env.example .env
 docker compose up -d postgres
 pnpm run api:migrate && pnpm run api:seed
 pnpm exec nx serve api        # API on :3000, Swagger on /api/docs
@@ -202,6 +224,15 @@ pnpm exec nx serve accounts   # accounts remote on :4202
 
 Open <http://localhost:4200> and sign in with `finance@finance.local` / `DemoPass123!`
 (full access) or `viewer@finance.local` / `DemoPass123!` (read-only).
+
+One `.env` at the repository root feeds the Prisma CLI, the API and the OpenAPI export. Each dev
+server proxies `/api` to the API on port 3000 (`apps/*/proxy.conf.json`), so the browser only ever
+talks to its own origin and the apps share the API base URL `/api` in development and production.
+Hosts in scripts and configs are written as `127.0.0.1` on purpose: `localhost` can resolve to IPv6
+first, and then a server bound to IPv4 only answers for one name while the real API is unreachable.
+`API_PORT`, `SHELL_PORT`, `ANALYTICS_PORT` and `ACCOUNTS_PORT` move those ports when another process
+already owns one; `scripts/start-services.mjs` passes them to the API, the static servers and its own
+readiness checks.
 
 ## Development
 
