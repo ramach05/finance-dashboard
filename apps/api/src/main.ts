@@ -33,9 +33,9 @@ async function bootstrap() {
     jsonDocumentUrl: `${globalPrefix}/docs-json`,
   });
 
-  const port = env().port;
-  await app.listen(port);
-  Logger.log(`API is running on: http://localhost:${port}/${globalPrefix}/docs`, 'Bootstrap');
+  const { host, port } = env();
+  await app.listen(port, host);
+  Logger.log(`API is running on: http://${host}:${port}/${globalPrefix}/docs`, 'Bootstrap');
 
   if (process.env.NX_READY_SIGNAL_SOCKET) {
     try {

@@ -4,18 +4,37 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const logDir = process.env.CI_LOG_DIR ?? '/tmp/fd-ci';
-const shell = process.env.E2E_SHELL_URL ?? 'http://localhost:4200';
-const api = process.env.API_URL ?? 'http://localhost:3000';
-const analytics = process.env.E2E_ANALYTICS_URL ?? 'http://localhost:4201';
-const accounts = process.env.E2E_ACCOUNTS_URL ?? 'http://localhost:4202';
+const apiPort = process.env.API_PORT ?? '3000';
+const shellPort = process.env.SHELL_PORT ?? '4200';
+const analyticsPort = process.env.ANALYTICS_PORT ?? '4201';
+const accountsPort = process.env.ACCOUNTS_PORT ?? '4202';
+const api = process.env.API_URL ?? `http://127.0.0.1:${apiPort}`;
+const shell = process.env.E2E_SHELL_URL ?? `http://127.0.0.1:${shellPort}`;
+const analytics = process.env.E2E_ANALYTICS_URL ?? `http://127.0.0.1:${analyticsPort}`;
+const accounts = process.env.E2E_ACCOUNTS_URL ?? `http://127.0.0.1:${accountsPort}`;
 
 const services = [
   { name: 'api', entry: 'dist/apps/api/main.js' },
   { name: 'servers', entry: 'scripts/e2e-server.mjs' },
 ];
 
+const [major, minor] = process.versions.node.split('.').map(Number);
+const env = {
+  ...process.env,
+  HOST: process.env.HOST ?? '127.0.0.1',
+  PORT: process.env.API_PORT ?? process.env.PORT ?? '3000',
+  API_PORT: apiPort,
+  SHELL_PORT: shellPort,
+  ANALYTICS_PORT: analyticsPort,
+  ACCOUNTS_PORT: accountsPort,
+  API_PROXY_TARGET: process.env.API_PROXY_TARGET ?? api,
+};
+if (major === 22 && minor < 12) {
+  env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--experimental-require-module'].filter(Boolean).join(' ');
+}
+
 const endpoints = [
-  `${api}/health`,
+  `${api}/api/health`,
   `${analytics}/remoteEntry.json`,
   `${accounts}/remoteEntry.json`,
   `${shell}/`,
@@ -26,14 +45,14 @@ mkdirSync(logDir, { recursive: true });
 
 for (const service of services) {
   const fd = openSync(`${logDir}/${service.name}.log`, 'w');
-  const child = spawn(process.execPath, [service.entry], { cwd: root, stdio: ['ignore', fd, fd], detached: true });
+  const child = spawn(process.execPath, [service.entry], { cwd: root, env, stdio: ['ignore', fd, fd], detached: true });
   child.unref();
   console.log(`started ${service.name} (pid ${child.pid}) -> ${logDir}/${service.name}.log`);
 }
 
 const ready = async (url) => {
   try {
-    return (await fetch(url, { signal: AbortSignal.timeout(2_000) })).status < 500;
+    return (await fetch(url, { signal: AbortSignal.timeout(2_000) })).status < 400;
   } catch {
     return false;
   }

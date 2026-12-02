@@ -92,7 +92,7 @@ jobs:
       JWT_ACCESS_SECRET: ci-secret-access-token-minimum-32-chars
       JWT_REFRESH_SECRET: ci-secret-refresh-token-minimum-32-chars
       CORS_ORIGINS: http://localhost:4200,http://localhost:4201,http://localhost:4202
-      E2E_BASE_URL: http://localhost:4200
+      E2E_BASE_URL: http://127.0.0.1:4200
     services:
       postgres:
         image: postgres:16
