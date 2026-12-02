@@ -76,9 +76,9 @@ export class AnalyticsService {
              SUM(CASE WHEN "type" = 'CREDIT' THEN "amountMinor" ELSE 0 END)::int AS income,
              SUM(CASE WHEN "type" = 'DEBIT' THEN "amountMinor" ELSE 0 END)::int AS expense
       FROM "Transaction"
-      WHERE "userId" = ${userId}::uuid
+      WHERE "userId" = ${userId}
         AND "type" <> 'TRANSFER'
-        AND "occurredAt" >= date_trunc('month', now()) - make_interval(months => ${monthsBack - 1})
+        AND "occurredAt" >= date_trunc('month', now()) - make_interval(months => ${monthsBack - 1}::int)
       GROUP BY 1
     `);
     return fillCashFlow(rows, monthKeysRange(new Date(), monthsBack));
@@ -93,10 +93,10 @@ export class AnalyticsService {
              COUNT(*)::int AS count
       FROM "Transaction" t
       JOIN "Category" c ON c.id = t."categoryId"
-      WHERE t."userId" = ${userId}::uuid
+      WHERE t."userId" = ${userId}
         AND t."type" = 'DEBIT'
-        AND t."occurredAt" >= ${from}::timestamptz
-        AND t."occurredAt" <= ${to}::timestamptz
+        AND t."occurredAt" >= ${from}::timestamp
+        AND t."occurredAt" <= ${to}::timestamp
       GROUP BY t."categoryId", c.code, c.name, c.color
       ORDER BY total DESC
     `);
@@ -124,7 +124,7 @@ export class AnalyticsService {
                WHEN 'DEBIT' THEN -"amountMinor"
                ELSE 0 END)::int AS movement
       FROM "Transaction"
-      WHERE "userId" = ${userId}::uuid
+      WHERE "userId" = ${userId}
       GROUP BY 1
     `);
     const months = monthKeysRange(new Date(), monthsBack);
