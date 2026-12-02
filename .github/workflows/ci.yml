@@ -126,6 +126,9 @@ jobs:
       - name: Install dependencies
         run: node scripts/run-step.mjs install -- pnpm install --frozen-lockfile
 
+      - name: Generate the Prisma client
+        run: node scripts/run-step.mjs prisma-generate -- pnpm run api:generate
+
       - name: Apply migrations and seed
         run: node scripts/run-step.mjs migrate-seed -- "pnpm run api:migrate && pnpm run api:seed"
 
