@@ -2,8 +2,8 @@
 
 🇬🇧 **English** | [🇷🇺 Русский](README.ru.md)
 
-An enterprise-style finance dashboard built as a senior portfolio piece: an Nx monorepo with an
-Angular shell and two independently served micro-frontends on **Native Federation**, zoneless
+An enterprise-style finance dashboard built with **Angular 22**: an Nx monorepo with an Angular
+shell and two independently served micro-frontends on **Native Federation**, zoneless
 signals-only UI (no NgRx observables, no Zone.js), a hand-written D3 chart library, and a
 NestJS + Prisma API whose OpenAPI spec generates the typed client the browsers use. Money is
 integer kopecks end to end; auth is JWT access + rotating hashed refresh tokens with role guards.
@@ -17,7 +17,7 @@ integer kopecks end to end; auth is JWT access + rotating hashed refresh tokens 
 [![Angular](https://img.shields.io/badge/Angular-22%20zoneless%20%2B%20signals-DD0031)](apps/shell)
 [![Nx](https://img.shields.io/badge/Nx-24-143055)](nx.json)
 
-**Contents**: [Screens](#screens) · [Highlights](#engineering-highlights) · [Features](#features) ·
+**Contents**: [Screens](#screens) · [Why this project](#why-this-project) · [Highlights](#engineering-highlights) · [Features](#features) ·
 [Architecture](#architecture) · [Module federation runtime](#module-federation-runtime) ·
 [Stack & why](#stack--why) · [Auth & security](#auth--security) · [Domain model](#domain-model) ·
 [Testing](#testing) · [CI](#ci) · [Quick start](#quick-start) · [Development](#development) ·
@@ -36,6 +36,14 @@ integer kopecks end to end; auth is JWT access + rotating hashed refresh tokens 
 Every image comes from a production build: `pnpm run docs:screenshots` runs the same Playwright
 browser against the served bundles ([scripts/capture-screenshots.mjs](scripts/capture-screenshots.mjs)),
 so a screenshot cannot drift from the app silently.
+
+## Why this project
+
+My first production-grade app on **Angular**, written after years of React and Module Federation in
+production: the stack is deliberately Angular-native — standalone components, signals with
+SignalStore, zoneless change detection, typed reactive forms — rather than React habits carried over.
+The NestJS + Prisma API behind it keeps the fullstack bar: rotating refresh tokens, role guards, an
+OpenAPI-typed client, 100 unit + 8 e2e tests gating every merge.
 
 ## Engineering highlights
 
@@ -146,8 +154,8 @@ Native Federation is used at runtime rather than at bundle time:
 - Input validation through a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`), DTOs use
   `class-validator` limits, Prisma parameterizes every query, and CORS is limited to the three
   frontend origins from `CORS_ORIGINS`.
-- Demo passwords are hard-coded in the seed and the login page hint on purpose: this is a portfolio
-  demo, not a production deployment.
+- Demo passwords are hard-coded in the seed and hinted on the login page: the dataset is fully
+  synthetic, so the credentials guard nothing real.
 
 ## Domain model
 
