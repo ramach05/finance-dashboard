@@ -16,6 +16,7 @@ import type {
   TransactionQuery,
 } from '@fd/domain-models';
 import { ApiError } from './api-error';
+import { demoResponse, isDemoMode } from './demo-api';
 import { SessionStore } from './session';
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL', {
@@ -169,6 +170,10 @@ export class ApiClient {
   }
 
   private async rawRequest<T>(method: string, path: string, opts: RequestOptions): Promise<T> {
+    if (isDemoMode()) {
+      return demoResponse<T>(method, path, opts.query, opts.body);
+    }
+
     const url = new URL(`${this.baseUrl}${path}`, this.resolveOrigin());
     if (opts.query) {
       for (const [key, value] of Object.entries(opts.query)) {

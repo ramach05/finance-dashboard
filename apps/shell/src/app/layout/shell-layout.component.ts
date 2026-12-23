@@ -42,7 +42,7 @@ import { ThemeToggleComponent } from '@fd/ui';
         <router-outlet />
       </main>
       <footer class="px-4 py-3 text-xs opacity-60 text-center">
-        Пет-проект: Angular на signals без зоны, Native Federation MFE, NestJS и Prisma
+        Портфолио-проект: Angular на signals без зоны, Native Federation MFE, NestJS и Prisma
       </footer>
     </div>
   `,

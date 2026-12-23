@@ -11,6 +11,10 @@ zoneless-интерфейс только на сигналах (без NgRx-об
 
 [![CI](https://github.com/ramach05/finance-dashboard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ramach05/finance-dashboard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Демо](https://img.shields.io/badge/%D0%B4%D0%B5%D0%BC%D0%BE-%D0%BE%D1%82%D0%BA%D1%80%D1%8B%D1%82%D1%8C-brightgreen)](https://ramach05.github.io/finance-dashboard/)
+
+**Живое демо:** [ramach05.github.io/finance-dashboard](https://ramach05.github.io/finance-dashboard/)
+Shell и два микрофронтенда собраны статикой, API отвечает браузерный бэкенд. Вход любой почтой с паролем `DemoPass123!`, например `finance@finance.local`. Данные фикстур живут в памяти вкладки.
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2022-3c873a)](.nvmrc)
 [![pnpm](https://img.shields.io/badge/pnpm-10.15-orange)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)](tsconfig.base.json)

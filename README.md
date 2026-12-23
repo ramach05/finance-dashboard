@@ -10,6 +10,10 @@ integer kopecks end to end; auth is JWT access + rotating hashed refresh tokens 
 
 [![CI](https://github.com/ramach05/finance-dashboard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ramach05/finance-dashboard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/demo-open-brightgreen)](https://ramach05.github.io/finance-dashboard/)
+
+**Live demo:** [ramach05.github.io/finance-dashboard](https://ramach05.github.io/finance-dashboard/)
+The shell and both micro-frontends ship as static files, and a browser backend answers the API. Sign in with any email and `DemoPass123!`, for example `finance@finance.local`. Fixture data lives in the tab's memory.
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2022-3c873a)](.nvmrc)
 [![pnpm](https://img.shields.io/badge/pnpm-10.15-orange)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)](tsconfig.base.json)
@@ -280,7 +284,7 @@ Project map: `apps/shell`, `apps/analytics`, `apps/accounts`, `apps/api`, `apps/
 - **Fetch client instead of `HttpClient`.** The typed client is framework-agnostic and easy to fake
   in Node specs; the interceptors it needs (auth header, refresh-and-replay) are a dozen lines.
 - **No SSR, no NgRx observables, no Storybook.** Each is defensible on its own; a
-  pet project with a week of budget ships the MFE runtime, the chart library and the typed contract
+  portfolio project with a week of budget ships the MFE runtime, the chart library and the typed contract
   instead of breadth.
 
 ## Roadmap

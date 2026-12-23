@@ -58,3 +58,7 @@ vitest.config.*.timestamp*
 # playwright artifacts
 /apps/e2e/playwright-report/
 /apps/e2e/test-results/
+
+# Собранный артефакт для GitHub Pages
+dist-pages/
+pages/

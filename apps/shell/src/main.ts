@@ -1,6 +1,7 @@
 import { initFederation } from '@angular-architects/native-federation';
 
-initFederation('/assets/federation.manifest.json', {
+// Относительный путь работает и с корня, и из подкаталога GitHub Pages
+initFederation('assets/federation.manifest.json', {
   hostRemoteEntry: { url: './remoteEntry.json' },
 })
   .catch((err) => console.error(err))
