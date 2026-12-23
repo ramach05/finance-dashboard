@@ -25,7 +25,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t build
+      # Only the three frontends: the Nest API is not part of the static demo
+      - run: pnpm nx run-many -t build -p shell accounts analytics
       - name: Assemble the Pages artifact
         run: python3 .github/scripts/assemble-pages.py
       - uses: actions/configure-pages@v6
