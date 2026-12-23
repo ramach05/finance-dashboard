@@ -12,12 +12,14 @@ import shutil
 ROOT = pathlib.Path("pages")
 APPS = pathlib.Path("dist/apps")
 BASE = "/finance-dashboard/"
+# Remote folders must not collide with the app routes (/analytics, /accounts)
+REMOTES = "_remotes"
 
 shutil.rmtree(ROOT, ignore_errors=True)
 ROOT.mkdir(parents=True)
 shutil.copytree(APPS / "shell/browser", ROOT, dirs_exist_ok=True)
-shutil.copytree(APPS / "accounts/browser", ROOT / "accounts", dirs_exist_ok=True)
-shutil.copytree(APPS / "analytics/browser", ROOT / "analytics", dirs_exist_ok=True)
+shutil.copytree(APPS / "accounts/browser", ROOT / REMOTES / "accounts", dirs_exist_ok=True)
+shutil.copytree(APPS / "analytics/browser", ROOT / REMOTES / "analytics", dirs_exist_ok=True)
 
 index = ROOT / "index.html"
 html = index.read_text()
@@ -29,8 +31,8 @@ index.write_text(html)
 (ROOT / "404.html").write_text(html)
 
 manifest = {
-    "accounts": f"{BASE}accounts/remoteEntry.json",
-    "analytics": f"{BASE}analytics/remoteEntry.json",
+    "accounts": f"{BASE}{REMOTES}/accounts/remoteEntry.json",
+    "analytics": f"{BASE}{REMOTES}/analytics/remoteEntry.json",
 }
 (ROOT / "assets" / "federation.manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
