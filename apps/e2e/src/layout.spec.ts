@@ -58,11 +58,35 @@ test('every route sets its own document title', async ({ page }) => {
     ['/analytics/categories', /Структура трат/],
     ['/accounts/transactions', /Операции/],
     ['/accounts/accounts', /Счета/],
+    ['/markets', /Валюты/],
   ];
   for (const [route, pattern] of expected) {
     await page.goto(route);
     await expect.poll(() => page.title()).toMatch(pattern);
   }
+});
+
+test('markets page renders rates, correlation and candles from the snapshot', async ({ page }) => {
+  await page.route('**/*', (route) => {
+    const url = route.request().url();
+    if (/cbr-xml-daily\.ru|cdn\.jsdelivr\.net|api\.coingecko\.com/.test(url)) {
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/markets');
+
+  await expect(page.getByTestId('fx-rates').locator('article')).toHaveCount(8);
+  await expect(page.getByTestId('fx-correlation').locator('tbody td')).toHaveCount(64);
+  await expect(page.getByTestId('fx-candles').locator('svg rect')).not.toHaveCount(0);
+  await expect(page.getByTestId('fx-result')).toContainText('RUB');
+  await expect(page.getByTestId('fx-source-badge')).toBeVisible();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
 });
 
 test('mobile menu opens, navigates and closes', async ({ page }) => {

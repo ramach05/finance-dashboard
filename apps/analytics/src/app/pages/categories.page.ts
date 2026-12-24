@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { PieChartComponent, type PieSlice } from '@fd/charts';
-import { PageHeaderComponent, SectionTabsComponent, StateCardComponent } from '@fd/ui';
+import { LoadingBarComponent, PageHeaderComponent, SectionTabsComponent, StateCardComponent } from '@fd/ui';
 import { formatMoney, formatMoneyCompact, formatPercent } from '@fd/utils';
 import { AnalyticsStore, type PeriodDays } from '../analytics.store';
 import { ANALYTICS_TABS } from '../sections';
@@ -17,13 +17,16 @@ import { ANALYTICS_TABS } from '../sections';
     PageHeaderComponent,
     SectionTabsComponent,
     StateCardComponent,
+    LoadingBarComponent,
     SelectModule,
     FormsModule,
     SkeletonModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <fd-page-header title="Аналитика" subtitle="Доли категорий в расходах за период">
+    <div class="relative">
+      <fd-loading-bar [active]="store.categoriesLoading() && store.categories().length > 0" />
+      <fd-page-header title="Аналитика" subtitle="Доли категорий в расходах за период">
       <p-select
         [options]="ranges"
         optionLabel="label"
@@ -98,6 +101,7 @@ import { ANALYTICS_TABS } from '../sections';
         </section>
       </div>
     }
+    </div>
   `,
 })
 export class CategoriesPage implements OnInit {

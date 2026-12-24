@@ -81,8 +81,7 @@ export const TransactionsStore = signalStore(
         }
       },
       async init(): Promise<void> {
-        await loadOptions();
-        await loadTransactions();
+        await Promise.all([loadOptions(), loadTransactions()]);
       },
       async setQuery(patch: Partial<TransactionQuery>): Promise<void> {
         const query: TransactionQuery = { ...store.query(), ...patch };
@@ -93,10 +92,10 @@ export const TransactionsStore = signalStore(
         await loadTransactions();
       },
       async reload(): Promise<void> {
-        if (!store.accounts().length) {
-          await loadOptions();
-        }
-        await loadTransactions();
+        await Promise.all([
+          store.accounts().length ? Promise.resolve() : loadOptions(),
+          loadTransactions(),
+        ]);
       },
       clearError(): void {
         patchState(store, { error: null });

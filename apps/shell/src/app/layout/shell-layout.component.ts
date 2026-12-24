@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { AuthStore } from '@fd/api-client';
 import { ROLE_LABELS } from '@fd/domain-models';
 import { ThemeToggleComponent } from '@fd/ui';
+import { NavigationProgressService } from '../navigation-progress.service';
+import { prefetchPath, prefetchRemotes } from '../prefetch';
 
 interface NavItem {
   path: string;
@@ -30,6 +32,19 @@ interface NavItem {
       class="sr-only rounded-md bg-brand px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
       >Перейти к содержимому</a
     >
+
+    @if (progress.pending()) {
+      <div
+        class="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-brand/10"
+        role="presentation"
+      >
+        <span class="fd-loading-bar__fill"></span>
+      </div>
+    }
+
+    <p class="sr-only" role="status" aria-live="polite">
+      {{ progress.pending() ? 'Загрузка раздела' : '' }}
+    </p>
 
     <div
       class="mx-auto flex min-h-dvh w-full max-w-[1920px] min-[1920px]:border-x min-[1920px]:border-surface-200/70 dark:min-[1920px]:border-surface-800/70"
@@ -59,10 +74,16 @@ interface NavItem {
                   [routerLink]="item.path"
                   routerLinkActive
                   #active="routerLinkActive"
-                  [class]="navItemClass(active.isActive)"
+                  [class]="navItemClass(active.isActive, progress.covers(item.path))"
                   [attr.aria-current]="active.isActive ? 'page' : null"
+                  (mouseenter)="prefetch(item.path)"
+                  (focus)="prefetch(item.path)"
                 >
-                  <i [class]="'pi ' + item.icon + ' w-4 text-base'" aria-hidden="true"></i>
+                  @if (progress.covers(item.path)) {
+                    <i class="pi pi-spinner pi-spin w-4 text-base" aria-hidden="true"></i>
+                  } @else {
+                    <i [class]="'pi ' + item.icon + ' w-4 text-base'" aria-hidden="true"></i>
+                  }
                   <span class="truncate">{{ item.label }}</span>
                 </a>
               </li>
@@ -122,7 +143,11 @@ interface NavItem {
           </div>
         </header>
 
-        <main id="main-content" class="fd-container flex-1 py-4 md:py-6 lg:py-8">
+        <main
+          id="main-content"
+          class="fd-container flex-1 py-4 md:py-6 lg:py-8"
+          [attr.aria-busy]="progress.pending()"
+        >
           <router-outlet />
         </main>
 
@@ -167,11 +192,17 @@ interface NavItem {
                   [routerLink]="item.path"
                   routerLinkActive
                   #mobileActive="routerLinkActive"
-                  [class]="navItemClass(mobileActive.isActive)"
+                  [class]="navItemClass(mobileActive.isActive, progress.covers(item.path))"
                   [attr.aria-current]="mobileActive.isActive ? 'page' : null"
                   (click)="menuOpen.set(false)"
+                  (mouseenter)="prefetch(item.path)"
+                  (focus)="prefetch(item.path)"
                 >
-                  <i [class]="'pi ' + item.icon + ' w-4 text-base'" aria-hidden="true"></i>
+                  @if (progress.covers(item.path)) {
+                    <i class="pi pi-spinner pi-spin w-4 text-base" aria-hidden="true"></i>
+                  } @else {
+                    <i [class]="'pi ' + item.icon + ' w-4 text-base'" aria-hidden="true"></i>
+                  }
                   <span class="truncate">{{ item.label }}</span>
                 </a>
               </li>
@@ -206,13 +237,19 @@ interface NavItem {
 })
 export class ShellLayoutComponent {
   protected readonly store = inject(AuthStore);
+  protected readonly progress = inject(NavigationProgressService);
   private readonly router = inject(Router);
 
   protected readonly menuOpen = signal(false);
 
+  constructor() {
+    afterNextRender(() => prefetchRemotes());
+  }
+
   protected readonly nav: NavItem[] = [
     { path: '/dashboard', label: 'Обзор', icon: 'pi-home' },
     { path: '/analytics', label: 'Аналитика', icon: 'pi-chart-line' },
+    { path: '/markets', label: 'Валюты', icon: 'pi-dollar' },
     { path: '/accounts/transactions', label: 'Операции', icon: 'pi-wallet' },
     { path: '/accounts/accounts', label: 'Счета', icon: 'pi-credit-card' },
     { path: '/goals', label: 'Цели', icon: 'pi-flag' },
@@ -235,11 +272,19 @@ export class ShellLayoutComponent {
       .join('');
   });
 
-  protected navItemClass(active: boolean): string {
+  protected navItemClass(active: boolean, pending = false): string {
     const base = 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors';
-    return active
-      ? `${base} bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white`
-      : `${base} text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white`;
+    if (active) {
+      return `${base} bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white`;
+    }
+    if (pending) {
+      return `${base} bg-slate-50 text-slate-900 dark:bg-slate-800/60 dark:text-white`;
+    }
+    return `${base} text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white`;
+  }
+
+  protected prefetch(path: string): void {
+    prefetchPath(path);
   }
 
   protected async logout(): Promise<void> {

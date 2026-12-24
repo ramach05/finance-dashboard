@@ -17,7 +17,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { PageHeaderComponent, MoneyDiffComponent, SectionTabsComponent } from '@fd/ui';
+import { LoadingBarComponent, PageHeaderComponent, MoneyDiffComponent, SectionTabsComponent } from '@fd/ui';
 import { TRANSACTION_TYPE_LABELS, type TransactionQuery } from '@fd/domain-models';
 import { AuthStore } from '@fd/api-client';
 import { formatDate } from '@fd/utils';
@@ -42,6 +42,7 @@ type SortField = 'occurredAt' | 'amount';
     PageHeaderComponent,
     MoneyDiffComponent,
     SectionTabsComponent,
+    LoadingBarComponent,
     TransactionFormComponent,
     TransferFormComponent,
   ],
@@ -131,7 +132,12 @@ type SortField = 'occurredAt' | 'amount';
       </div>
     }
 
-    <section class="fd-panel overflow-hidden" data-testid="transactions-table" [attr.aria-busy]="store.loading()">
+    <section
+      class="fd-panel relative overflow-hidden"
+      data-testid="transactions-table"
+      [attr.aria-busy]="store.loading()"
+    >
+      <fd-loading-bar [active]="store.loading() && store.items().length > 0" />
       @if (store.loading() && !store.items().length) {
         <div class="flex flex-col gap-2 p-4" aria-hidden="true">
           @for (i of [1, 2, 3, 4, 5]; track i) {

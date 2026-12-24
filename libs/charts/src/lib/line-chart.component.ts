@@ -119,6 +119,7 @@ export class LineChartComponent implements OnDestroy {
   readonly height = input(240);
   readonly area = input(false);
   readonly showDots = input(true);
+  readonly includeZero = input(true);
   readonly ariaLabel = input('График');
   readonly valueFormat = input<(value: number) => string>((value) => String(value));
 
@@ -205,7 +206,7 @@ export class LineChartComponent implements OnDestroy {
       return;
     }
     const labels = data[0]?.points.map((point) => point.label) ?? [];
-    const [minY, maxY] = yDomainForSeries(data);
+    const [minY, maxY] = yDomainForSeries(data, this.includeZero());
     const layout = drawAxes(svg, {
       width: this.width(),
       height: this.height(),

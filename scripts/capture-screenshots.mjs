@@ -19,7 +19,8 @@ async function capture(page, file) {
 
 await mkdir(outDir, { recursive: true });
 
-const browser = await chromium.launch();
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
+const browser = await chromium.launch(executablePath ? { executablePath } : {});
 
 async function login(page) {
   await page.goto(target('/login'));
@@ -68,6 +69,14 @@ await page.getByTestId('transfer-form').waitFor();
 await wait(700);
 await capture(page, 'transfer-dialog.png');
 await page.keyboard.press('Escape');
+
+await page.setViewportSize({ width: 1440, height: 1150 });
+await page.goto(target('/markets'));
+await page.getByTestId('fx-rates').waitFor();
+await page.getByTestId('fx-correlation').locator('tbody td').first().waitFor();
+await wait(3500);
+await capture(page, 'markets.png');
+await page.setViewportSize({ width: 1440, height: 900 });
 
 await page.evaluate(() => localStorage.setItem('fd.theme', 'dark'));
 await page.goto(target('/dashboard'));

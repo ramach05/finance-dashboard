@@ -2,9 +2,12 @@ import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import type { CashFlowPoint, CategorySlice, NetWorthPoint } from '@fd/domain-models';
 import { ApiClient } from '@fd/api-client';
+import { DataRefreshService } from '@fd/ui';
 
 export type MonthRange = 3 | 6 | 12;
 export type PeriodDays = 30 | 90 | 365;
+
+const CACHE_TTL_MS = 60_000;
 
 interface AnalyticsState {
   months: MonthRange;
@@ -16,6 +19,11 @@ interface AnalyticsState {
   loading: boolean;
   categoriesLoading: boolean;
   error: string | null;
+  flowKey: string | null;
+  flowLoadedAt: number | null;
+  categoriesKey: string | null;
+  categoriesLoadedAt: number | null;
+  dataVersion: number;
 }
 
 const initialState: AnalyticsState = {
@@ -28,6 +36,11 @@ const initialState: AnalyticsState = {
   loading: false,
   categoriesLoading: false,
   error: null,
+  flowKey: null,
+  flowLoadedAt: null,
+  categoriesKey: null,
+  categoriesLoadedAt: null,
+  dataVersion: -1,
 };
 
 function fromDays(days: number): string {
@@ -38,11 +51,37 @@ function fromDays(days: number): string {
 
 export const AnalyticsStore = signalStore(
   { providedIn: 'root' },
-  withState<AnalyticsState>(initialState),
+  withState(initialState),
   withMethods((store) => {
     const api = inject(ApiClient);
+    const refresh = inject(DataRefreshService);
 
-    async function loadFlow(): Promise<void> {
+    function flowFresh(force: boolean): boolean {
+      const loadedAt = store.flowLoadedAt();
+      return (
+        !force &&
+        store.flowKey() === `flow:${store.months()}` &&
+        store.dataVersion() === refresh.version() &&
+        loadedAt !== null &&
+        Date.now() - loadedAt < CACHE_TTL_MS
+      );
+    }
+
+    function categoriesFresh(force: boolean): boolean {
+      const loadedAt = store.categoriesLoadedAt();
+      return (
+        !force &&
+        store.categoriesKey() === `categories:${store.days()}` &&
+        store.dataVersion() === refresh.version() &&
+        loadedAt !== null &&
+        Date.now() - loadedAt < CACHE_TTL_MS
+      );
+    }
+
+    async function loadFlow(force = false): Promise<void> {
+      if (flowFresh(force)) {
+        return;
+      }
       patchState(store, { loading: true, error: null });
       try {
         const months = store.months();
@@ -50,19 +89,36 @@ export const AnalyticsStore = signalStore(
           api.getCashFlow(months),
           api.getNetWorth(months),
         ]);
-        patchState(store, { cashFlow, netWorth, loading: false });
+        patchState(store, {
+          cashFlow,
+          netWorth,
+          loading: false,
+          flowKey: `flow:${months}`,
+          flowLoadedAt: Date.now(),
+          dataVersion: refresh.version(),
+        });
       } catch (err) {
         patchState(store, { loading: false, error: errorText(err) });
       }
     }
 
-    async function loadCategories(): Promise<void> {
+    async function loadCategories(force = false): Promise<void> {
+      if (categoriesFresh(force)) {
+        return;
+      }
       patchState(store, { categoriesLoading: true, error: null });
       try {
-        const from = fromDays(store.days());
+        const days = store.days();
+        const from = fromDays(days);
         patchState(store, { categoriesFrom: from });
         const categories = await api.getCategorySlices(from);
-        patchState(store, { categories, categoriesLoading: false });
+        patchState(store, {
+          categories,
+          categoriesLoading: false,
+          categoriesKey: `categories:${days}`,
+          categoriesLoadedAt: Date.now(),
+          dataVersion: refresh.version(),
+        });
       } catch (err) {
         patchState(store, { categoriesLoading: false, error: errorText(err) });
       }
@@ -79,7 +135,7 @@ export const AnalyticsStore = signalStore(
         await loadCategories();
       },
       async reload(): Promise<void> {
-        await Promise.all([loadFlow(), loadCategories()]);
+        await Promise.all([loadFlow(true), loadCategories(true)]);
       },
       async setMonths(months: MonthRange): Promise<void> {
         if (store.months() === months) {

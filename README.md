@@ -13,11 +13,11 @@ integer kopecks end to end; auth is JWT access + rotating hashed refresh tokens 
 [![Live demo](https://img.shields.io/badge/demo-open-brightgreen)](https://ramach05.github.io/finance-dashboard/)
 
 **Live demo:** [ramach05.github.io/finance-dashboard](https://ramach05.github.io/finance-dashboard/)
-The shell and both micro-frontends ship as static files, and a browser backend answers the API. Sign in as `finance@finance.local` for full access or `viewer@finance.local` for read-only, password `DemoPass123!`. Fixtures span 12 months and about a hundred transactions; anything you create lives in the tab's `sessionStorage`.
+The shell and both micro-frontends ship as static files, and a browser backend answers the API. Sign in as `finance@finance.local` for full access or `viewer@finance.local` for read-only, password `DemoPass123!`. Fixtures span 12 months and about a hundred transactions; anything you create lives in the tab's `sessionStorage`. The rates page calls public APIs straight from the browser and falls back to a committed snapshot when the network is blocked.
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2022-3c873a)](.nvmrc)
 [![pnpm](https://img.shields.io/badge/pnpm-10.15-orange)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)](tsconfig.base.json)
-[![Tests](https://img.shields.io/badge/tests-107%20Vitest%20%2B%2019%20Playwright-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/tests-125%20Vitest%20%2B%2020%20Playwright-brightgreen)](#testing)
 [![Angular](https://img.shields.io/badge/Angular-22%20zoneless%20%2B%20signals-DD0031)](apps/shell)
 [![Nx](https://img.shields.io/badge/Nx-24-143055)](nx.json)
 
@@ -38,6 +38,8 @@ The shell and both micro-frontends ship as static files, and a browser backend a
 | ![Server-side paginated transaction table with filters](docs/screenshots/transactions.png) | ![Transfer form of the accounts remote](docs/screenshots/transfer-dialog.png) |
 | **Login** | **Dashboard on a phone** |
 | ![Login screen with demo accounts](docs/screenshots/login.png) | ![Mobile dashboard with cards, charts and transaction cards](docs/screenshots/dashboard-mobile.png) |
+| **Markets** | |
+| ![Currency rates, indexed chart and correlation matrix](docs/screenshots/markets.png) | |
 
 Every image comes from a production build: `pnpm run docs:screenshots` runs the same Playwright
 browser against the served bundles ([scripts/capture-screenshots.mjs](scripts/capture-screenshots.mjs)),
@@ -50,7 +52,7 @@ My first production-grade app on **Angular**, written after years of React and M
 production: the stack is deliberately Angular-native — standalone components, signals with
 SignalStore, zoneless change detection, typed reactive forms — rather than React habits carried over.
 The NestJS + Prisma API behind it keeps the fullstack bar: rotating refresh tokens, role guards, an
-OpenAPI-typed client, 107 unit + 19 e2e tests gating every merge.
+OpenAPI-typed client, 125 unit + 20 e2e tests gating every merge.
 
 ## Engineering highlights
 
@@ -89,6 +91,10 @@ OpenAPI-typed client, 107 unit + 19 e2e tests gating every merge.
   balances, server-side paginated and sortable transaction table, filters by type/account/category
   with reset, add-transaction and transfer dialogs with typed reactive forms.
 - **Savings goals** with progress bars.
+- **Markets** (`/markets`): official CBR rates for eight currencies with the daily change and 30-day
+  sparklines, an indexed multi-line chart for 1/3/12 months, an 8×8 correlation heatmap, a currency
+  converter and BTC/ETH quotes with a 30-day candlestick chart. Fiat and crypto come from public APIs
+  straight from the browser, cached for 5-30 minutes; a committed snapshot keeps the page alive offline.
 - **Responsive shell**: permanent sidebar on desktop, slide-over menu on mobile, one container for
   header and content, a centered 1920px app frame on ultra-wide screens, and transaction tables that
   turn into cards on narrow screens.
@@ -96,6 +102,9 @@ OpenAPI-typed client, 107 unit + 19 e2e tests gating every merge.
   reachable from the UI instead of only by URL.
 - **URL as state**: filters, sorting, page and analytics periods live in query params, survive a
   reload and work with the browser back button; transaction search is debounced.
+- **Loading without blank screens**: sections and both remotes are prefetched after login, a thin
+  route progress bar marks navigation, skeleton layouts match the final composition, and stores keep
+  a 60 s cache with a shared invalidation counter, so revisiting a section does not refetch.
 - **Light/dark theme** (PrimeNG Aura preset with the brand indigo and `darkModeSelector: '.dark'`),
   persisted choice, system preference as the default, applied before the first paint so the login
   page never flashes light.
@@ -108,17 +117,17 @@ OpenAPI-typed client, 107 unit + 19 e2e tests gating every merge.
 
 ```
 apps/shell      Angular standalone, zoneless, PrimeNG + Tailwind  (host, port 4200)
-  ├─ login, layout, dashboard, goals          owned by the shell
+  ├─ login, layout, dashboard, goals, markets owned by the shell
   ├─ /analytics/**  ── loadRemoteModule ──┐   remote routes, lazy
   └─ /accounts/**   ── loadRemoteModule ──┐│
 apps/analytics  remote (port 4201) ◄──────┘│   exposes ./ROUTES
 apps/accounts   remote (port 4202) ◄───────┘   exposes ./ROUTES
-libs/           domain-models · utils · ui · charts · api-client
+libs/           domain-models · utils · ui · charts · market · api-client
 apps/api        NestJS 12 + Prisma 6 + PostgreSQL 16, Swagger at /api/docs
 ```
 
 Dependency direction is one-way and lint-enforced: `apps → libs`, and inside `libs` only
-`ui/charts/api-client → utils → domain-models`. No lib imports an app, no remote imports another
+`ui/charts/market/api-client → utils → domain-models`. No lib imports an app, no remote imports another
 remote. Shared state is not shared: each app builds its own stores and talks to the API through
 `libs/api-client`.
 
@@ -187,12 +196,12 @@ users with a deterministic PRNG, so charts and tests are reproducible.
 
 ## Testing
 
-107 Vitest tests across 9 projects, all runnable offline with the data layer mocked:
+125 Vitest tests across 10 projects, all runnable offline with the data layer mocked:
 
 | Project | Tests | What is covered |
 | --- | --- | --- |
 | `api` | 43 | password hashing, JWT guard, roles guard, DTO mapping, transaction/transfer rules, analytics pure helpers |
-| `charts` | 19 | scale math, axis padding, D3 DOM output of all three widgets, tooltip index bounds |
+| `charts` | 24 | scale math, axis padding, D3 DOM output of five widgets, sparkline and candlestick geometry, heatmap cells |
 | `api-client` | 12 | bearer flow, error mapping, single-flight refresh + replay, session clearing, query building, `AuthStore`, demo roles and write guard |
 | `utils` | 11 | money formatting and parsing, month and date labels, edge cases |
 | `shell` | 7 | dashboard and goals stores (success and failure), `authGuard`/`anonGuard` redirects |
@@ -200,16 +209,18 @@ users with a deterministic PRNG, so charts and tests are reproducible.
 | `analytics` | 4 | analytics store loading, range change, period window, error state |
 | `accounts` | 5 | transactions store: init, page reset on filter change, category split, transfer refresh, mutation errors |
 | `ui` | 3 | `StatCardComponent` rendering, theme toggle and persistence |
+| `market` | 13 | CBR parsing with nominals and deltas, currency-api day parsing, history sampling, Pearson correlation, snapshot integrity |
 
 `@fd/api-client/testing` provides `createFakeApiClient`, so specs inject the real `ApiClient` token
 with stubbed methods instead of patching `fetch`.
 
-Nineteen Playwright tests in three spec files (`apps/e2e`) cover login success and failure, dashboard
+Twenty Playwright tests in three spec files (`apps/e2e`) cover login success and failure, dashboard
 charts and categories, goals, both remotes loading in the shell, range switching, a real transfer and
 filter reset. `layout.spec.ts` guards the UI regressions: no horizontal scroll at
 360/390/768/1280/1920/3840, four KPI columns, the centered 1920 frame on ultra-wide, route titles,
 the mobile menu, theme after reload, the viewer role, category options following the transaction
-type, filters in the URL, dark-theme contrast and a clean console. They run in CI against production
+type, filters in the URL, dark-theme contrast, the markets page built from the snapshot and a clean
+console. They run in CI against production
 builds served by `scripts/e2e-server.mjs` with a live seeded PostgreSQL.
 
 ```bash
@@ -272,10 +283,15 @@ pnpm run api:validate # prisma validate
 ```
 
 Project map: `apps/shell`, `apps/analytics`, `apps/accounts`, `apps/api`, `apps/e2e`,
-`libs/{domain-models,utils,ui,charts,api-client}`.
+`libs/{domain-models,utils,ui,charts,market,api-client}`.
 
 ## Trade-offs & why not X
 
+- **Rates straight from the browser, no proxy.** The demo is static, so the page calls
+  `cbr-xml-daily.ru` for official fiat rates and `coingecko.com` for crypto; both allow CORS and need
+  no key. History comes from the `currency-api` package on jsDelivr, one small file per day cached in
+  `localStorage`, because the CBR archive answers one request per day and rate-limits a burst of
+  thirty. A committed snapshot is the last fallback, so the page and the tests work offline.
 - **One shared Tailwind entry instead of copies per app.** `libs/ui/src/styles/app.css` is imported by
   the shell and both remotes, so a standalone remote gets the same tokens and utilities. Sources are
   listed explicitly: Tailwind's auto-detection honours `.gitignore`, and `src/app/pages` once fell out
@@ -283,6 +299,10 @@ Project map: `apps/shell`, `apps/analytics`, `apps/accounts`, `apps/api`, `apps/
 - **System font stack instead of downloading Inter.** The CSS claimed Inter but shipped no files, so
   the browser used the system stack anyway. Declaring it removes two network requests and avoids a
   font swap on first paint.
+- **Remote pages are imported eagerly inside each remote's `./ROUTES`.** A remote exposes one entry,
+  so the shell can prefetch it, but a lazy `loadComponent` inside that entry still costs a network
+  round trip on the first click. Each remote has two pages, so bundling them with the routes keeps
+  first navigation at ~100 ms after prefetch while the login screen stays untouched.
 - **Native Federation shim mode stays.** The runtime creates the import map after the first module
   loads, so the polyfill is required; the price is more requests on a cold demo load. That is the
   deliberate trade: runtime federation and SSR do not combine.

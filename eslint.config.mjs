@@ -41,8 +41,19 @@ const eslintConfig = [
               onlyDependOnLibsWithTags: ['type:domain', 'type:util', 'type:charts'],
             },
             {
+              sourceTag: 'type:feature',
+              onlyDependOnLibsWithTags: ['type:domain', 'type:util', 'type:ui', 'type:charts'],
+            },
+            {
               sourceTag: 'type:app',
-              onlyDependOnLibsWithTags: ['type:domain', 'type:util', 'type:api', 'type:ui', 'type:charts'],
+              onlyDependOnLibsWithTags: [
+                'type:domain',
+                'type:util',
+                'type:api',
+                'type:ui',
+                'type:charts',
+                'type:feature',
+              ],
             },
             {
               sourceTag: 'type:server',

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { BarChartComponent, LineChartComponent } from '@fd/charts';
-import { PageHeaderComponent, SectionTabsComponent, StateCardComponent } from '@fd/ui';
+import { LoadingBarComponent, PageHeaderComponent, SectionTabsComponent, StateCardComponent } from '@fd/ui';
 import { formatMoney, formatMoneyCompact } from '@fd/utils';
 import type { MonthRange } from '../analytics.store';
 import { cashFlowSeries, netWorthSeries } from '../analytic-charts';
@@ -20,13 +20,16 @@ import { ANALYTICS_TABS } from '../sections';
     PageHeaderComponent,
     SectionTabsComponent,
     StateCardComponent,
+    LoadingBarComponent,
     SelectModule,
     SkeletonModule,
     FormsModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <fd-page-header title="Аналитика" subtitle="Доходы, расходы и стоимость активов по месяцам">
+    <div class="relative">
+      <fd-loading-bar [active]="store.loading() && store.cashFlow().length > 0" />
+      <fd-page-header title="Аналитика" subtitle="Доходы, расходы и стоимость активов по месяцам">
       <p-select
         [options]="ranges"
         optionLabel="label"
@@ -87,6 +90,7 @@ import { ANALYTICS_TABS } from '../sections';
         />
       </section>
     }
+    </div>
   `,
 })
 export class CashflowPage implements OnInit {

@@ -27,6 +27,11 @@ export const appRoutes: Route[] = [
         title: 'Цели',
       },
       {
+        path: 'markets',
+        loadComponent: () => import('@fd/market').then((m) => m.MarketPage),
+        title: 'Валюты',
+      },
+      {
         path: 'analytics',
         loadChildren: () =>
           loadRemoteModule('analytics', './ROUTES').then((m) => m.routes),

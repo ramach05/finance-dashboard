@@ -6,6 +6,7 @@ export * from './lib/money-diff.component';
 export * from './lib/page-header.component';
 export * from './lib/section-tabs.component';
 export * from './lib/state-card.component';
+export * from './lib/loading-bar.component';
 export * from './lib/preview-shell.component';
 export * from './lib/primeng-config';
 export * from './lib/remote-providers';

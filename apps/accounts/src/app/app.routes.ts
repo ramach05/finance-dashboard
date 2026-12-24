@@ -1,15 +1,9 @@
 import { Route } from '@angular/router';
+import { AccountsPage } from './pages/accounts.page';
+import { TransactionsPage } from './pages/transactions.page';
 
 export const accountsRoutes: Route[] = [
   { path: '', pathMatch: 'full', redirectTo: 'transactions' },
-  {
-    path: 'accounts',
-    loadComponent: () => import('./pages/accounts.page').then((m) => m.AccountsPage),
-    title: 'Счета',
-  },
-  {
-    path: 'transactions',
-    loadComponent: () => import('./pages/transactions.page').then((m) => m.TransactionsPage),
-    title: 'Операции',
-  },
+  { path: 'accounts', component: AccountsPage, title: 'Счета' },
+  { path: 'transactions', component: TransactionsPage, title: 'Операции' },
 ];

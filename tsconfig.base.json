@@ -26,6 +26,7 @@
       "@fd/utils": ["./libs/utils/src/index.ts"],
       "@fd/ui": ["./libs/ui/src/index.ts"],
       "@fd/charts": ["./libs/charts/src/index.ts"],
+      "@fd/market": ["./libs/market/src/index.ts"],
       "@fd/api-client": ["./libs/api-client/src/index.ts"],
       "@fd/api-client/testing": ["./libs/api-client/src/lib/testing.ts"]
     }

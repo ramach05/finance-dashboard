@@ -3,6 +3,7 @@ import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import {
+  LoadingBarComponent,
   PageHeaderComponent,
   SectionTabsComponent,
   StateCardComponent,
@@ -19,13 +20,16 @@ import { ACCOUNT_TABS } from '../sections';
     PageHeaderComponent,
     SectionTabsComponent,
     StateCardComponent,
+    LoadingBarComponent,
     SkeletonModule,
     TagModule,
     ButtonModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <fd-page-header title="Счета" subtitle="Балансы по всем счетам" />
+    <div class="relative">
+      <fd-loading-bar [active]="store.optionsLoading() && store.accounts().length > 0" />
+      <fd-page-header title="Счета" subtitle="Балансы по всем счетам" />
 
     <fd-section-tabs [tabs]="tabs" />
 
@@ -77,6 +81,7 @@ import { ACCOUNT_TABS } from '../sections';
         }
       </div>
     }
+    </div>
   `,
 })
 export class AccountsPage implements OnInit {

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, type OnInit } fro
 import { RouterLink } from '@angular/router';
 import { SkeletonModule } from 'primeng/skeleton';
 import {
+  LoadingBarComponent,
   MoneyDiffComponent,
   PageHeaderComponent,
   StatCardComponent,
@@ -19,6 +20,7 @@ import { DashboardStore } from '../dashboard.store';
     MoneyDiffComponent,
     PageHeaderComponent,
     StateCardComponent,
+    LoadingBarComponent,
     BarChartComponent,
     LineChartComponent,
     SkeletonModule,
@@ -26,7 +28,9 @@ import { DashboardStore } from '../dashboard.store';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <fd-page-header title="Обзор" subtitle="Активы, движение средств и последние операции" />
+    <div class="relative">
+      <fd-loading-bar [active]="store.loading() && !!store.overview()" />
+      <fd-page-header title="Обзор" subtitle="Активы, движение средств и последние операции" />
 
     @if (store.loading() && !store.overview()) {
       <div class="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-hidden="true">
@@ -185,6 +189,7 @@ import { DashboardStore } from '../dashboard.store';
         </section>
       </div>
     }
+    </div>
   `,
 })
 export class DashboardPage implements OnInit {
