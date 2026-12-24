@@ -137,6 +137,8 @@ test('ultra-wide screens keep the shell and login in a centered frame', async ({
 
   await login(page, 'finance@finance.local', 'DemoPass123!');
   await page.goto('/dashboard');
+  await expect(page.getByTestId('stat-cards')).toBeVisible();
+  await expect(page.locator('aside')).toBeVisible();
   const metrics = await page.evaluate(() => {
     const aside = document.querySelector('aside')?.getBoundingClientRect();
     const main = document.querySelector('main')?.getBoundingClientRect();
