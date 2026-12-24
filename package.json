@@ -15,7 +15,9 @@
     "api:client": "openapi-typescript libs/api-client/src/openapi.json -o libs/api-client/src/generated/schema.d.ts",
     "e2e:server": "node scripts/e2e-server.mjs",
     "docs:screenshots": "node scripts/capture-screenshots.mjs",
-    "fx:snapshot": "tsx scripts/generate-fx-snapshot.ts"
+    "fx:snapshot": "tsx scripts/generate-fx-snapshot.ts",
+    "docs:demo": "node scripts/capture-demo.mjs",
+    "docs:all": "pnpm run docs:screenshots && pnpm run docs:demo"
   },
   "private": true,
   "pnpm": {

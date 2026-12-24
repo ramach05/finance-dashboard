@@ -47,6 +47,11 @@ await page.waitForSelector('fd-line-chart svg path');
 await wait(2800);
 await capture(page, 'dashboard.png');
 
+await page.goto(target('/goals'));
+await page.getByTestId('goals-grid').waitFor();
+await wait(500);
+await capture(page, 'goals.png');
+
 await page.goto(target('/analytics/cashflow'));
 await page.getByTestId('cashflow-chart').waitFor();
 await page.waitForSelector('fd-bar-chart svg rect');
@@ -76,11 +81,16 @@ await page.getByTestId('fx-rates').waitFor();
 await page.getByTestId('fx-correlation').locator('tbody td').first().waitFor();
 await wait(3500);
 await capture(page, 'markets.png');
-await page.setViewportSize({ width: 1440, height: 900 });
 
 await page.evaluate(() => localStorage.setItem('fd.theme', 'dark'));
-await page.goto(target('/dashboard'));
 await page.reload();
+await page.getByTestId('fx-rates').waitFor();
+await page.getByTestId('fx-correlation').locator('tbody td').first().waitFor();
+await wait(2500);
+await capture(page, 'markets-dark.png');
+
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.goto(target('/dashboard'));
 await page.getByTestId('stat-cards').waitFor();
 await page.waitForSelector('fd-line-chart svg path');
 await wait(500);
@@ -100,5 +110,15 @@ await login(mobilePage);
 await mobilePage.waitForSelector('fd-bar-chart svg rect');
 await wait(2800);
 await capture(mobilePage, 'dashboard-mobile.png');
+
+await mobilePage.goto(target('/accounts/transactions'));
+await mobilePage.getByTestId('transactions-table').waitFor();
+await wait(700);
+await capture(mobilePage, 'transactions-mobile.png');
+
+await mobilePage.goto(target('/markets'));
+await mobilePage.getByTestId('fx-rates').waitFor();
+await mobilePage.waitForTimeout(2500);
+await capture(mobilePage, 'markets-mobile.png');
 
 await browser.close();
