@@ -195,11 +195,11 @@ flowchart LR
   Shell[Оболочка Angular] -->|прогрев после входа| Analytics[аналитика]
   Shell -->|прогрев после входа| Accounts[счета]
   Shell --> Markets[страница валют]
-  Markets -->|текущие курсы| CBR[(cbr-xml-daily.ru)]
-  Markets -->|дневная история| CDN[(currency-api на jsDelivr)]
-  Markets -->|котировки и свечи| CG[(CoinGecko)]
-  Markets -->|при сбое| Snapshot[сохранённый снимок]
-  Markets --> Cache[(кэш дней в localStorage)]
+  Markets -->|текущие курсы| CBR["Курсы ЦБ"]
+  Markets -->|дневная история| CDN["currency-api"]
+  Markets -->|котировки и свечи| CG["CoinGecko"]
+  Markets -->|при сбое| Snapshot["Снимок"]
+  Markets --> Cache["localStorage"]
 ```
 
 Зависимости идут в одну сторону, это проверяет линтер: `apps → libs`, а внутри `libs`

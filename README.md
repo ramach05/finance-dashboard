@@ -190,11 +190,11 @@ flowchart LR
   Shell[Angular shell] -->|prefetch after login| Analytics[analytics remote]
   Shell -->|prefetch after login| Accounts[accounts remote]
   Shell --> Markets[markets page]
-  Markets -->|current rates| CBR[(cbr-xml-daily.ru)]
-  Markets -->|daily history| CDN[(currency-api on jsDelivr)]
-  Markets -->|quotes and candles| CG[(CoinGecko)]
-  Markets -->|on failure| Snapshot[committed snapshot]
-  Markets --> Cache[(localStorage day cache)]
+  Markets -->|current rates| CBR["CBR daily"]
+  Markets -->|daily history| CDN["currency-api"]
+  Markets -->|quotes and candles| CG["CoinGecko"]
+  Markets -->|on failure| Snapshot["Snapshot"]
+  Markets --> Cache["localStorage"]
 ```
 
 Dependency direction is one-way and lint-enforced: `apps → libs`, and inside `libs` only
