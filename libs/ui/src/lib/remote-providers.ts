@@ -2,16 +2,17 @@ import { EnvironmentProviders, Provider, provideBrowserGlobalErrorListeners } fr
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
-import Aura from '@primeuix/themes/aura';
+import { RU_TRANSLATION, type FdPreset } from './primeng-config';
 
-export function remoteProviders(): (EnvironmentProviders | Provider)[] {
+export function remoteProviders(preset: FdPreset): (EnvironmentProviders | Provider)[] {
   return [
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withInterceptorsFromDi()),
     MessageService,
     providePrimeNG({
+      translation: RU_TRANSLATION,
       theme: {
-        preset: Aura,
+        preset,
         options: { darkModeSelector: '.dark', cssLayer: { name: 'primeng', order: 'theme, base, primeng' } },
       },
     }),

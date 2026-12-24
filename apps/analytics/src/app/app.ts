@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { PreviewShellComponent } from '@fd/ui';
 
 @Component({
-  selector: 'fd-analytics-root',
+  selector: 'fd-root',
   standalone: true,
-  imports: [RouterOutlet],
+  imports: [PreviewShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<router-outlet />`,
+  template: `<fd-preview-shell appName="Аналитика" />`,
 })
 export class App {}

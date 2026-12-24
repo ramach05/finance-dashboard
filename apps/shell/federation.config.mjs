@@ -15,7 +15,9 @@ export default withNativeFederation({
 
   //sharedMappings: mappingsFromWorkspace({ singleton: true }).filter(['@my-org/*']).get(),
 
+  // Пресеты темы идут в бандл приложения: подпуть /aura не резолвится через import map
   skip: [
+    '@primeuix/themes',
     'rxjs/ajax',
     'rxjs/fetch',
     'rxjs/testing',

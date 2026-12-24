@@ -4,24 +4,38 @@ export type ThemeName = 'light' | 'dark';
 
 const THEME_KEY = 'fd.theme';
 
-function initialTheme(): ThemeName {
+function storedTheme(): ThemeName | null {
   try {
     const stored = localStorage.getItem(THEME_KEY);
-    if (stored === 'light' || stored === 'dark') {
-      return stored;
-    }
+    return stored === 'light' || stored === 'dark' ? stored : null;
   } catch {
-    /* storage unavailable */
+    return null;
   }
-  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+function systemTheme(): ThemeName {
+  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light';
+}
+
+/** Тема хранится явным выбором, а без него следует системной настройке. */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  readonly theme = signal<ThemeName>(initialTheme());
+  readonly theme = signal<ThemeName>(storedTheme() ?? systemTheme());
+
+  private followsSystem = storedTheme() === null;
 
   constructor() {
     this.apply(this.theme());
+    if (typeof matchMedia !== 'undefined') {
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
+        if (this.followsSystem) {
+          this.theme.set(event.matches ? 'dark' : 'light');
+          this.apply(this.theme());
+        }
+      });
+    }
   }
 
   toggle(): void {
@@ -29,6 +43,7 @@ export class ThemeService {
   }
 
   set(theme: ThemeName): void {
+    this.followsSystem = false;
     this.theme.set(theme);
     this.apply(theme);
     try {

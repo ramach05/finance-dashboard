@@ -8,6 +8,7 @@ export const appRoutes: Route[] = [
     path: 'login',
     canActivate: [anonGuard],
     loadComponent: () => import('./pages/login.page').then((m) => m.LoginPage),
+    title: 'Вход',
   },
   {
     path: '',
@@ -18,10 +19,12 @@ export const appRoutes: Route[] = [
       {
         path: 'dashboard',
         loadComponent: () => import('./pages/dashboard.page').then((m) => m.DashboardPage),
+        title: 'Обзор',
       },
       {
         path: 'goals',
         loadComponent: () => import('./pages/goals.page').then((m) => m.GoalsPage),
+        title: 'Цели',
       },
       {
         path: 'analytics',

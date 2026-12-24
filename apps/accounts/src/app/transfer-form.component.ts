@@ -20,8 +20,8 @@ import { TransactionsStore } from './transactions.store';
       <label class="flex flex-col gap-1 text-sm">
         Со счета
         <p-select formControlName="fromAccountId" [options]="store.accounts()" optionLabel="name" optionValue="id" data-testid="transfer-from" />
-        @if (sameAccounts() && form.controls.toAccountId.touched) {
-          <span class="text-red-500 text-xs">Счета должны различаться</span>
+        @if (form.controls.fromAccountId.invalid && form.controls.fromAccountId.touched) {
+          <span class="text-xs text-rose-600 dark:text-rose-400">Выберите счет</span>
         }
       </label>
 
@@ -29,7 +29,10 @@ import { TransactionsStore } from './transactions.store';
         На счет
         <p-select formControlName="toAccountId" [options]="store.accounts()" optionLabel="name" optionValue="id" data-testid="transfer-to" />
         @if (form.controls.toAccountId.invalid && form.controls.toAccountId.touched) {
-          <span class="text-red-500 text-xs">Выберите счет</span>
+          <span class="text-xs text-rose-600 dark:text-rose-400">Выберите счет</span>
+        }
+        @if (sameAccounts() && form.controls.toAccountId.touched) {
+          <span class="text-xs text-rose-600 dark:text-rose-400">Счета должны различаться</span>
         }
       </label>
 
@@ -62,6 +65,12 @@ import { TransactionsStore } from './transactions.store';
         Дата
         <p-datepicker formControlName="occurredAt" dateFormat="dd.mm.yy" [showIcon]="true" data-testid="transfer-date" />
       </label>
+
+      @if (store.error()) {
+        <p class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" role="alert">
+          {{ store.error() }}
+        </p>
+      }
 
       <footer class="flex justify-end gap-2 pt-1">
         <p-button label="Отмена" severity="secondary" text type="button" (onClick)="dismissed.emit()" />

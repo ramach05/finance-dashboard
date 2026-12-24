@@ -1,68 +1,249 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { TagModule } from 'primeng/tag';
+import { DrawerModule } from 'primeng/drawer';
 import { AuthStore } from '@fd/api-client';
 import { ROLE_LABELS } from '@fd/domain-models';
 import { ThemeToggleComponent } from '@fd/ui';
 
+interface NavItem {
+  path: string;
+  label: string;
+  icon: string;
+}
+
 @Component({
   selector: 'fd-shell-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, TagModule, ThemeToggleComponent],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    ButtonModule,
+    DrawerModule,
+    ThemeToggleComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen flex flex-col">
-      <header class="fd-panel sticky top-0 z-10 !rounded-none !border-x-0 !border-t-0 px-4 py-3 flex items-center gap-4">
-        <a routerLink="/dashboard" class="font-bold tracking-tight text-lg">Финансы</a>
-        <nav class="flex items-center gap-1 flex-wrap" aria-label="Основная навигация">
-          @for (item of nav; track item.path) {
-            <a
-              routerLink [routerLink]="item.path"
-              routerLinkActive
-              #active="routerLinkActive"
-              class="px-3 py-1.5 rounded-lg text-sm font-medium opacity-80 hover:opacity-100 transition"
-              [class.bg-surface-200]="active.isActive"
-              [class.opacity-100]="active.isActive"
-              [attr.aria-current]="active.isActive ? 'page' : null"
-              >{{ item.label }}</a
-            >
-          }
+    <a
+      href="#main-content"
+      class="sr-only rounded-md bg-brand px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+      >Перейти к содержимому</a
+    >
+
+    <div
+      class="mx-auto flex min-h-dvh w-full max-w-[1920px] min-[1920px]:border-x min-[1920px]:border-surface-200/70 dark:min-[1920px]:border-surface-800/70"
+    >
+      <aside
+        class="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-surface-200 bg-[var(--fd-panel)] lg:flex xl:w-72 dark:border-surface-800"
+        aria-label="Боковая панель"
+      >
+        <a routerLink="/dashboard" class="flex h-16 items-center gap-2.5 px-5">
+          <span class="grid size-9 place-items-center rounded-xl bg-brand text-white shadow-sm">
+            <i class="pi pi-chart-pie text-sm" aria-hidden="true"></i>
+          </span>
+          <span class="min-w-0">
+            <span class="block font-semibold leading-tight tracking-tight">Finance</span>
+            <span class="block text-[11px] uppercase tracking-wider text-slate-400">dashboard</span>
+          </span>
+        </a>
+
+        <nav class="flex-1 overflow-y-auto px-3 py-2" aria-label="Основная навигация">
+          <p class="px-3 pb-2 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            Разделы
+          </p>
+          <ul class="flex flex-col gap-0.5">
+            @for (item of nav; track item.path) {
+              <li>
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive
+                  #active="routerLinkActive"
+                  [class]="navItemClass(active.isActive)"
+                  [attr.aria-current]="active.isActive ? 'page' : null"
+                >
+                  <i [class]="'pi ' + item.icon + ' w-4 text-base'" aria-hidden="true"></i>
+                  <span class="truncate">{{ item.label }}</span>
+                </a>
+              </li>
+            }
+          </ul>
         </nav>
-        <div class="ml-auto flex items-center gap-2">
-          <span class="text-sm hidden sm:inline">{{ store.user()?.name }}</span>
-          @if (store.user(); as user) {
-            <p-tag [severity]="user.role === 'FINANCE' ? 'success' : 'info'" [value]="roleLabel(user.role)" />
-          }
-          <fd-theme-toggle />
-          <p-button label="Выйти" icon="pi pi-sign-out" severity="secondary" text (onClick)="logout()" />
+
+        <div class="border-t border-surface-200 p-3 dark:border-surface-800">
+          <div class="flex items-center gap-2.5 px-2 pb-3">
+            <span
+              class="grid size-9 place-items-center rounded-full bg-slate-200 text-sm font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100"
+              aria-hidden="true"
+              >{{ initials() }}</span
+            >
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium">{{ store.user()?.name ?? 'Гость' }}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">{{ roleLabel() }}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-1 px-1">
+            <fd-theme-toggle />
+            <p-button
+              label="Выйти"
+              icon="pi pi-sign-out"
+              severity="secondary"
+              text
+              (onClick)="logout()"
+            />
+          </div>
         </div>
-      </header>
-      <main class="flex-1 w-full max-w-6xl mx-auto p-4">
-        <router-outlet />
-      </main>
-      <footer class="px-4 py-3 text-xs opacity-60 text-center">
-        Портфолио-проект: Angular на signals без зоны, Native Federation MFE, NestJS и Prisma
-      </footer>
+      </aside>
+
+      <div class="flex min-w-0 flex-1 flex-col">
+        <header
+          class="sticky top-0 z-30 border-b border-surface-200 bg-[var(--fd-panel)]/95 backdrop-blur lg:hidden dark:border-surface-800"
+        >
+          <div class="flex h-14 items-center gap-2 px-4">
+            <button
+              type="button"
+              class="grid size-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              aria-label="Открыть меню"
+              aria-controls="fd-mobile-menu"
+              [attr.aria-expanded]="menuOpen()"
+              (click)="menuOpen.set(true)"
+            >
+              <i class="pi pi-bars" aria-hidden="true"></i>
+            </button>
+            <a routerLink="/dashboard" class="flex items-center gap-2 font-semibold">
+              <span class="grid size-7 place-items-center rounded-lg bg-brand text-white">
+                <i class="pi pi-chart-pie text-xs" aria-hidden="true"></i>
+              </span>
+              Finance
+            </a>
+            <div class="ml-auto flex items-center gap-1">
+              <fd-theme-toggle />
+            </div>
+          </div>
+        </header>
+
+        <main id="main-content" class="fd-container flex-1 py-4 md:py-6 lg:py-8">
+          <router-outlet />
+        </main>
+
+        <footer class="fd-container pb-5 text-xs text-slate-400 dark:text-slate-500">
+          <p>Finance Dashboard · Angular, Native Federation, NestJS и Prisma</p>
+        </footer>
+      </div>
     </div>
+
+    <p-drawer
+      [visible]="menuOpen()"
+      (visibleChange)="menuOpen.set($event)"
+      position="left"
+      [modal]="true"
+      [showCloseIcon]="false"
+      [style]="{ width: '18rem' }"
+      ariaCloseLabel="Закрыть меню"
+    >
+      <div id="fd-mobile-menu" class="flex h-full flex-col">
+        <div class="flex items-center justify-between px-4 py-3">
+          <a routerLink="/dashboard" class="flex items-center gap-2 font-semibold" (click)="menuOpen.set(false)">
+            <span class="grid size-8 place-items-center rounded-lg bg-brand text-white">
+              <i class="pi pi-chart-pie text-xs" aria-hidden="true"></i>
+            </span>
+            Finance
+          </a>
+          <button
+            type="button"
+            class="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Закрыть меню"
+            (click)="menuOpen.set(false)"
+          >
+            <i class="pi pi-times" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto px-3 py-2" aria-label="Мобильная навигация">
+          <ul class="flex flex-col gap-0.5">
+            @for (item of nav; track item.path) {
+              <li>
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive
+                  #mobileActive="routerLinkActive"
+                  [class]="navItemClass(mobileActive.isActive)"
+                  [attr.aria-current]="mobileActive.isActive ? 'page' : null"
+                  (click)="menuOpen.set(false)"
+                >
+                  <i [class]="'pi ' + item.icon + ' w-4 text-base'" aria-hidden="true"></i>
+                  <span class="truncate">{{ item.label }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </nav>
+
+        <div class="border-t border-surface-200 p-3 dark:border-surface-800">
+          <div class="flex items-center gap-2.5 px-2 pb-3">
+            <span
+              class="grid size-9 place-items-center rounded-full bg-slate-200 text-sm font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100"
+              aria-hidden="true"
+              >{{ initials() }}</span
+            >
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium">{{ store.user()?.name ?? 'Гость' }}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">{{ roleLabel() }}</p>
+            </div>
+          </div>
+          <p-button
+            label="Выйти"
+            icon="pi pi-sign-out"
+            severity="secondary"
+            text
+            fluid
+            (onClick)="logout()"
+          />
+        </div>
+      </div>
+    </p-drawer>
   `,
 })
 export class ShellLayoutComponent {
   protected readonly store = inject(AuthStore);
   private readonly router = inject(Router);
 
-  protected readonly nav = [
-    { path: '/dashboard', label: 'Обзор' },
-    { path: '/analytics', label: 'Аналитика' },
-    { path: '/accounts', label: 'Счета и операции' },
-    { path: '/goals', label: 'Цели' },
+  protected readonly menuOpen = signal(false);
+
+  protected readonly nav: NavItem[] = [
+    { path: '/dashboard', label: 'Обзор', icon: 'pi-home' },
+    { path: '/analytics', label: 'Аналитика', icon: 'pi-chart-line' },
+    { path: '/accounts/transactions', label: 'Операции', icon: 'pi-wallet' },
+    { path: '/accounts/accounts', label: 'Счета', icon: 'pi-credit-card' },
+    { path: '/goals', label: 'Цели', icon: 'pi-flag' },
   ];
 
-  protected roleLabel(role: keyof typeof ROLE_LABELS): string {
-    return ROLE_LABELS[role];
+  protected readonly roleLabel = computed(() => {
+    const role = this.store.user()?.role;
+    return role ? ROLE_LABELS[role] : 'Наблюдатель';
+  });
+
+  protected readonly initials = computed(() => {
+    const name = this.store.user()?.name?.trim();
+    if (!name) {
+      return 'FD';
+    }
+    return name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('');
+  });
+
+  protected navItemClass(active: boolean): string {
+    const base = 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors';
+    return active
+      ? `${base} bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white`
+      : `${base} text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white`;
   }
 
   protected async logout(): Promise<void> {
+    this.menuOpen.set(false);
     await this.store.logout();
     await this.router.navigate(['/login']);
   }

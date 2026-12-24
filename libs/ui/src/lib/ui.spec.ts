@@ -20,7 +20,9 @@ describe('StatCardComponent', () => {
     expect(text).toContain('Баланс');
     expect(text).toContain('1 000,00 ₽');
     expect(text).toContain('за месяц');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.fd-stat-card')?.className).toContain('emerald');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.fd-stat-card .text-emerald-600'),
+    ).not.toBeNull();
   });
 });
 

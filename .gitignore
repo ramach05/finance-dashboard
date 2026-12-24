@@ -60,5 +60,5 @@ vitest.config.*.timestamp*
 /apps/e2e/test-results/
 
 # Собранный артефакт для GitHub Pages
-dist-pages/
-pages/
+/dist-pages/
+/pages/

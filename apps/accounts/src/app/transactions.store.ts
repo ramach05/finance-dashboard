@@ -1,7 +1,23 @@
 import { computed, inject } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
-import type { Account, Category, CreateTransactionInput, CreateTransferInput, PageMeta, Transaction, TransactionQuery } from '@fd/domain-models';
+import type {
+  Account,
+  Category,
+  CreateTransactionInput,
+  CreateTransferInput,
+  PageMeta,
+  Transaction,
+  TransactionQuery,
+} from '@fd/domain-models';
 import { ApiClient } from '@fd/api-client';
+import { DataRefreshService } from '@fd/ui';
+
+export const DEFAULT_QUERY: TransactionQuery = {
+  page: 1,
+  size: 20,
+  sortDir: 'desc',
+  sortBy: 'occurredAt',
+};
 
 interface TransactionsState {
   accounts: Account[];
@@ -11,6 +27,7 @@ interface TransactionsState {
   query: TransactionQuery;
   loading: boolean;
   mutating: boolean;
+  optionsLoading: boolean;
   error: string | null;
 }
 
@@ -19,9 +36,10 @@ const initialState: TransactionsState = {
   categories: [],
   items: [],
   meta: null,
-  query: { page: 1, size: 20, sortDir: 'desc', sortBy: 'occurredAt' },
+  query: DEFAULT_QUERY,
   loading: false,
   mutating: false,
+  optionsLoading: false,
   error: null,
 };
 
@@ -29,35 +47,42 @@ export const TransactionsStore = signalStore(
   { providedIn: 'root' },
   withState<TransactionsState>(initialState),
   withComputed(({ categories }) => ({
-    expenseCategories: computed(() => categories().filter((c) => c.kind === 'EXPENSE')),
-    incomeCategories: computed(() => categories().filter((c) => c.kind === 'INCOME')),
+    expenseCategories: computed(() => categories().filter((item) => item.kind === 'EXPENSE')),
+    incomeCategories: computed(() => categories().filter((item) => item.kind === 'INCOME')),
   })),
   withMethods((store) => {
     const api = inject(ApiClient);
+    const refresh = inject(DataRefreshService);
 
-    async function reload(): Promise<void> {
+    async function loadOptions(): Promise<void> {
+      patchState(store, { optionsLoading: true });
+      try {
+        const [accounts, categories] = await Promise.all([api.getAccounts(), api.getCategories()]);
+        patchState(store, { accounts, categories, optionsLoading: false });
+      } catch (err) {
+        patchState(store, { optionsLoading: false, error: errorText(err) });
+      }
+    }
+
+    async function loadTransactions(): Promise<void> {
       patchState(store, { loading: true, error: null });
       try {
         const page = await api.getTransactions(store.query());
         patchState(store, { items: page.items, meta: page.meta, loading: false });
       } catch (err) {
-        patchState(store, { loading: false, error: err instanceof Error ? err.message : 'Ошибка загрузки' });
+        patchState(store, { loading: false, error: errorText(err) });
       }
     }
 
-    async function refreshAccounts(): Promise<void> {
-      patchState(store, { accounts: await api.getAccounts() });
-    }
-
     return {
-      async init(): Promise<void> {
-        try {
-          const [accounts, categories] = await Promise.all([api.getAccounts(), api.getCategories()]);
-          patchState(store, { accounts, categories });
-        } catch (err) {
-          patchState(store, { error: err instanceof Error ? err.message : 'Ошибка загрузки' });
+      async initOptions(): Promise<void> {
+        if (!store.accounts().length) {
+          await loadOptions();
         }
-        await reload();
+      },
+      async init(): Promise<void> {
+        await loadOptions();
+        await loadTransactions();
       },
       async setQuery(patch: Partial<TransactionQuery>): Promise<void> {
         const query: TransactionQuery = { ...store.query(), ...patch };
@@ -65,35 +90,47 @@ export const TransactionsStore = signalStore(
           query.page = 1;
         }
         patchState(store, { query });
-        await reload();
+        await loadTransactions();
       },
       async reload(): Promise<void> {
-        await reload();
+        if (!store.accounts().length) {
+          await loadOptions();
+        }
+        await loadTransactions();
+      },
+      clearError(): void {
+        patchState(store, { error: null });
       },
       async createTransaction(input: CreateTransactionInput): Promise<boolean> {
-        patchState(store, { mutating: true });
+        patchState(store, { mutating: true, error: null });
         try {
           await api.createTransaction(input);
           patchState(store, { mutating: false });
-          await Promise.all([reload(), refreshAccounts()]);
+          refresh.bump();
+          await Promise.all([loadTransactions(), loadOptions()]);
           return true;
         } catch (err) {
-          patchState(store, { mutating: false, error: err instanceof Error ? err.message : 'Не удалось сохранить' });
+          patchState(store, { mutating: false, error: errorText(err) });
           return false;
         }
       },
       async createTransfer(input: CreateTransferInput): Promise<boolean> {
-        patchState(store, { mutating: true });
+        patchState(store, { mutating: true, error: null });
         try {
           await api.createTransfer(input);
           patchState(store, { mutating: false });
-          await Promise.all([reload(), refreshAccounts()]);
+          refresh.bump();
+          await Promise.all([loadTransactions(), loadOptions()]);
           return true;
         } catch (err) {
-          patchState(store, { mutating: false, error: err instanceof Error ? err.message : 'Не удалось перевести' });
+          patchState(store, { mutating: false, error: errorText(err) });
           return false;
         }
       },
     };
   }),
 );
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : 'Не удалось загрузить данные';
+}

@@ -1,21 +1,110 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, PLATFORM_ID, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  PLATFORM_ID,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { select } from 'd3-selection';
-import { bandPositions, DEFAULT_PADDING, linearScale, yDomainForSeries, type ChartSeries } from './chart-scales';
+import { yDomainForSeries, type ChartSeries } from './chart-scales';
+import { clampIndex, drawAxes, type AxisLayout } from './chart-render';
+
+interface TooltipRow {
+  name: string;
+  color: string;
+  value: string;
+}
+
+interface ChartTooltip {
+  x: number;
+  y: number;
+  label: string;
+  rows: TooltipRow[];
+}
 
 @Component({
   selector: 'fd-bar-chart',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="w-full" #host>
+    <div class="relative w-full" #host>
       @if (series().length) {
-        <svg [attr.viewBox]="viewBox()" class="w-full" [attr.height]="height()" role="img" [attr.aria-label]="ariaLabel()">
+        @if (series().length > 1) {
+          <div class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            @for (item of series(); track item.id) {
+              <span class="inline-flex items-center gap-1.5">
+                <span class="size-2 rounded-full" [style.background]="item.color" aria-hidden="true"></span>
+                {{ item.name }}
+              </span>
+            }
+          </div>
+        }
+
+        <svg
+          [attr.viewBox]="viewBox()"
+          class="w-full"
+          [attr.height]="height()"
+          role="img"
+          [attr.aria-label]="ariaLabel()"
+          (pointermove)="onPointerMove($event)"
+          (pointerleave)="tooltip.set(null)"
+        >
           <g class="fd-axis"></g>
           <g class="fd-bars"></g>
         </svg>
+
+        @if (tooltip(); as tip) {
+          <div
+            class="pointer-events-none absolute z-10 min-w-40 rounded-lg border border-surface-200 bg-white/95 px-3 py-2 text-xs shadow-lg backdrop-blur dark:border-surface-700 dark:bg-slate-900/95"
+            [style.left.px]="tip.x"
+            [style.top.px]="tip.y"
+          >
+            <p class="mb-1 font-medium">{{ tip.label }}</p>
+            @for (row of tip.rows; track row.name) {
+              <p class="flex items-center justify-between gap-3">
+                <span class="flex items-center gap-1.5">
+                  <span class="size-2 rounded-full" [style.background]="row.color" aria-hidden="true"></span>
+                  {{ row.name }}
+                </span>
+                <span class="tabular-nums">{{ row.value }}</span>
+              </p>
+            }
+          </div>
+        }
+
+        <table class="sr-only">
+          <caption>{{ ariaLabel() }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Период</th>
+              @for (item of series(); track item.id) {
+                <th scope="col">{{ item.name }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (label of labels(); track label; let row = $index) {
+              <tr>
+                <th scope="row">{{ label }}</th>
+                @for (item of series(); track item.id) {
+                  <td>{{ valueFormat()(item.points[row]?.value ?? 0) }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
       } @else {
-        <p class="text-sm opacity-60 py-8 text-center">Нет данных за период</p>
+        <div class="flex flex-col items-center justify-center gap-2 py-10 text-sm text-slate-500 dark:text-slate-400">
+          <i class="pi pi-chart-bar text-xl" aria-hidden="true"></i>
+          Нет данных за период
+        </div>
       }
     </div>
   `,
@@ -24,14 +113,17 @@ export class BarChartComponent implements OnDestroy {
   readonly series = input.required<ChartSeries[]>();
   readonly height = input(240);
   readonly ariaLabel = input('Столбчатая диаграмма');
-  readonly valueFormat = input<(value: number) => string>((v) => String(v));
+  readonly valueFormat = input<(value: number) => string>((value) => String(value));
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   private readonly isBrowser = inject(PLATFORM_ID);
   private resizeObserver: ResizeObserver | null = null;
   private readonly width = signal(640);
+  private layout: AxisLayout | null = null;
 
+  protected readonly tooltip = signal<ChartTooltip | null>(null);
   protected readonly viewBox = computed(() => `0 0 ${this.width()} ${this.height()}`);
+  protected readonly labels = computed(() => this.series()[0]?.points.map((point) => point.label) ?? []);
 
   constructor() {
     effect(() => {
@@ -43,8 +135,8 @@ export class BarChartComponent implements OnDestroy {
     });
     if (isPlatformBrowser(this.isBrowser) && typeof ResizeObserver !== 'undefined') {
       queueMicrotask(() => {
-        const el = this.host()?.nativeElement;
-        if (!el) {
+        const element = this.host()?.nativeElement;
+        if (!element) {
           return;
         }
         this.resizeObserver = new ResizeObserver((entries) => {
@@ -54,7 +146,7 @@ export class BarChartComponent implements OnDestroy {
             this.render();
           }
         });
-        this.resizeObserver.observe(el);
+        this.resizeObserver.observe(element);
       });
     }
   }
@@ -63,74 +155,82 @@ export class BarChartComponent implements OnDestroy {
     this.resizeObserver?.disconnect();
   }
 
-  private render(): void {
-    const el = this.host()?.nativeElement;
-    if (!el) {
+  protected onPointerMove(event: PointerEvent): void {
+    const layout = this.layout;
+    const element = this.host()?.nativeElement;
+    const data = this.series();
+    if (!layout || !element || !data.length) {
       return;
     }
-    const svg = select(el).select('svg');
+    const rect = element.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    if (x < layout.left || x > layout.left + layout.innerW) {
+      this.tooltip.set(null);
+      return;
+    }
+    const bandStep = layout.innerW / Math.max(1, this.labels().length);
+    const index = clampIndex(Math.floor((x - layout.left) / bandStep), this.labels().length);
+    const label = this.labels()[index] ?? '';
+    const rows = data.map((item) => ({
+      name: item.name,
+      color: item.color,
+      value: this.valueFormat()(item.points[index]?.value ?? 0),
+    }));
+    const left = Math.min(Math.max(12, x + 14), Math.max(12, this.width() - 190));
+    const top = Math.min(
+      Math.max(8, event.clientY - rect.top - 36),
+      Math.max(8, this.height() - 70),
+    );
+    this.tooltip.set({ x: left, y: top, label, rows });
+  }
+
+  private render(): void {
+    const element = this.host()?.nativeElement;
+    if (!element) {
+      return;
+    }
+    const svg = select(element).select<SVGSVGElement>('svg');
     if (svg.empty()) {
       return;
     }
     const data = this.series();
-    const { top, right, bottom, left } = DEFAULT_PADDING;
-    const innerW = Math.max(10, this.width() - left - right);
-    const innerH = Math.max(10, this.height() - top - bottom);
-
-    const [minY, maxY] = yDomainForSeries(data);
-    const y = linearScale([minY, maxY], [top + innerH, top]);
-    const labels = data[0]?.points.map((p) => p.label) ?? [];
-    const band = bandPositions(labels.length, innerW, 0.35);
-    const groupWidth = band.bandwidth;
-    const barWidth = data.length ? groupWidth / data.length : groupWidth;
-
-    const axis = svg.select<SVGGElement>('g.fd-axis');
-    axis.attr('transform', `translate(${left},0)`);
-    axis.selectAll('*').remove();
-    for (const tick of y.ticks(4)) {
-      const g = axis.append('g').attr('transform', `translate(0,${y(tick)})`);
-      g.append('line').attr('x1', 0).attr('x2', innerW).attr('stroke', 'currentColor').attr('opacity', 0.12);
-      g.append('text')
-        .attr('x', -8)
-        .attr('dy', '0.32em')
-        .attr('text-anchor', 'end')
-        .attr('font-size', 10)
-        .attr('fill', 'currentColor')
-        .attr('opacity', 0.6)
-        .text(this.valueFormat()(tick));
+    if (!data.length) {
+      return;
     }
-    const labelEvery = Math.max(1, Math.ceil(labels.length / 8));
-    labels.forEach((label, i) => {
-      if (i % labelEvery !== 0) {
-        return;
-      }
-      axis
-        .append('text')
-        .attr('x', band.x(i) + groupWidth / 2)
-        .attr('y', this.height() - 8)
-        .attr('text-anchor', 'middle')
-        .attr('font-size', 10)
-        .attr('fill', 'currentColor')
-        .attr('opacity', 0.6)
-        .text(label);
+    const labels = data[0]?.points.map((point) => point.label) ?? [];
+    const [minY, maxY] = yDomainForSeries(data);
+    const layout = drawAxes(svg, {
+      width: this.width(),
+      height: this.height(),
+      labels,
+      minY,
+      maxY,
+      formatValue: this.valueFormat(),
+      mode: 'band',
+      bandPadding: 0.35,
     });
+    this.layout = layout;
 
     const bars = svg.select<SVGGElement>('g.fd-bars');
-    bars.attr('transform', `translate(${left},0)`);
+    bars.attr('transform', `translate(${layout.left},0)`);
     bars.selectAll('*').remove();
-    const zeroY = y(Math.max(0, minY));
-    data.forEach((s, si) => {
-      s.points.forEach((p, i) => {
-        const x = band.x(i) + si * barWidth;
-        const yTop = y(p.value);
-        bars
+
+    const zeroY = layout.y(0);
+    const barWidth = data.length ? layout.band.bandwidth / data.length : layout.band.bandwidth;
+
+    data.forEach((series, seriesIndex) => {
+      series.points.forEach((point, index) => {
+        const x = layout.band.x(index) + seriesIndex * barWidth;
+        const yTop = layout.y(point.value);
+        const rect = bars
           .append('rect')
           .attr('x', x)
           .attr('y', Math.min(yTop, zeroY))
           .attr('width', Math.max(1, barWidth - 2))
           .attr('height', Math.max(1, Math.abs(zeroY - yTop)))
-          .attr('fill', s.color)
-          .attr('rx', 2);
+          .attr('fill', series.color)
+          .attr('rx', 3);
+        rect.append('title').text(`${labels[index] ?? ''}: ${this.valueFormat()(point.value)}`);
       });
     });
   }

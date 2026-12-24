@@ -1,0 +1,101 @@
+@import 'tailwindcss';
+@import 'primeicons/primeicons.css';
+
+/* Общий вход стилей для оболочки и автономных удалённых приложений. */
+@source '../../../../apps/shell/src';
+@source '../../../../apps/analytics/src';
+@source '../../../../apps/accounts/src';
+@source '../lib';
+@source '../../../charts/src';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-surface-0: var(--p-surface-0, #ffffff);
+  --color-surface-50: #f8fafc;
+  --color-surface-100: #f1f5f9;
+  --color-surface-200: #e2e8f0;
+  --color-surface-700: #334155;
+  --color-surface-800: #1e293b;
+  --color-surface-900: #0f172a;
+  --color-surface-950: #020617;
+  --color-brand: #4f46e5;
+}
+
+:root {
+  color-scheme: light;
+  --fd-bg: #f4f6f9;
+  --fd-panel: #ffffff;
+  --fd-border: #e2e8f0;
+}
+
+html.dark {
+  color-scheme: dark;
+  --fd-bg: #0b1220;
+  --fd-panel: #101a2c;
+  --fd-border: #1f2c44;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--fd-bg);
+  color: var(--p-text-color, #0f172a);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.fd-panel {
+  background: var(--fd-panel);
+  border: 1px solid var(--fd-border);
+  border-radius: 0.75rem;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--p-primary-color, #4f46e5);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+@media (max-width: 640px) {
+  .p-paginator .p-paginator-first,
+  .p-paginator .p-paginator-last,
+  .p-paginator .p-paginator-pages {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+.fd-container {
+  width: 100%;
+  max-width: 100rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 768px) {
+  .fd-container {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .fd-container {
+    padding-inline: 2rem;
+  }
+}

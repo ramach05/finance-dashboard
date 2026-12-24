@@ -1,99 +1,189 @@
 import { ChangeDetectionStrategy, Component, computed, inject, type OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SkeletonModule } from 'primeng/skeleton';
-import { StatCardComponent, MoneyDiffComponent, PageHeaderComponent } from '@fd/ui';
+import {
+  MoneyDiffComponent,
+  PageHeaderComponent,
+  StatCardComponent,
+  StateCardComponent,
+} from '@fd/ui';
 import { BarChartComponent, LineChartComponent, type ChartSeries } from '@fd/charts';
-import { formatMoney, formatMoneyCompact, formatMonthLabel, formatDate } from '@fd/utils';
+import { formatDate, formatMoney, formatMoneyCompact, formatMonthLabel, formatSignedMoney } from '@fd/utils';
 import { DashboardStore } from '../dashboard.store';
 
 @Component({
   selector: 'fd-dashboard-page',
   standalone: true,
-  imports: [StatCardComponent, MoneyDiffComponent, PageHeaderComponent, BarChartComponent, LineChartComponent, SkeletonModule, RouterLink],
-  providers: [DashboardStore],
+  imports: [
+    StatCardComponent,
+    MoneyDiffComponent,
+    PageHeaderComponent,
+    StateCardComponent,
+    BarChartComponent,
+    LineChartComponent,
+    SkeletonModule,
+    RouterLink,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fd-page-header title="Обзор" subtitle="Активы, движение средств и последние операции" />
 
     @if (store.loading() && !store.overview()) {
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+      <div class="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-hidden="true">
         @for (i of [1, 2, 3, 4]; track i) {
-          <div class="fd-panel p-4"><p-skeleton width="60%" height="2.5rem" /></div>
+          <div class="fd-panel p-4"><p-skeleton height="5rem" /></div>
         }
       </div>
+      <div class="mt-3 grid gap-3 lg:grid-cols-2" aria-hidden="true">
+        <div class="fd-panel p-4"><p-skeleton height="17rem" /></div>
+        <div class="fd-panel p-4"><p-skeleton height="17rem" /></div>
+      </div>
+    } @else if (store.error()) {
+      <fd-state-card
+        title="Не удалось загрузить обзор"
+        [message]="store.error()"
+        icon="pi pi-exclamation-triangle"
+        actionLabel="Повторить"
+        (action)="reload()"
+      />
     } @else if (store.overview(); as overview) {
-      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" data-testid="stat-cards">
+      <section
+        class="grid grid-cols-2 gap-3 xl:grid-cols-4"
+        aria-label="Ключевые показатели"
+        data-testid="stat-cards"
+      >
         <fd-stat-card label="Общий баланс" [value]="formatMoney(overview.balanceMinor)" />
-        <fd-stat-card label="Доход за месяц" [value]="formatMoney(overview.monthIncomeMinor)" tone="positive" />
-        <fd-stat-card label="Расход за месяц" [value]="formatMoney(overview.monthExpenseMinor)" tone="negative" />
-        <fd-stat-card label="Итог месяца" [value]="signedDelta()" tone="neutral" />
+        <fd-stat-card
+          label="Доход за месяц"
+          [value]="formatMoney(overview.monthIncomeMinor)"
+          tone="positive"
+        />
+        <fd-stat-card
+          label="Расход за месяц"
+          [value]="formatMoney(overview.monthExpenseMinor)"
+          tone="negative"
+        />
+        <fd-stat-card
+          label="Итог месяца"
+          [value]="signedDelta()"
+          [tone]="deltaTone()"
+        />
       </section>
 
-      <div class="grid lg:grid-cols-2 gap-3 mb-4">
-        <section class="fd-panel p-4" aria-label="Доходы и расходы по месяцам">
-          <h2 class="font-medium mb-2">Доходы и расходы, 12 месяцев</h2>
-          <fd-bar-chart [series]="cashFlowSeries()" [height]="240" [valueFormat]="compactMoney" ariaLabel="Доходы и расходы по месяцам" />
+      <div class="mt-3 grid gap-3 lg:grid-cols-2">
+        <section class="fd-panel p-4" aria-labelledby="cashflow-title">
+          <h2 id="cashflow-title" class="mb-3 font-medium">Доходы и расходы, 12 месяцев</h2>
+          <fd-bar-chart
+            [series]="cashFlowSeries()"
+            [height]="240"
+            [valueFormat]="compactMoney"
+            ariaLabel="Доходы и расходы по месяцам"
+          />
         </section>
-        <section class="fd-panel p-4" aria-label="Стоимость активов">
-          <h2 class="font-medium mb-2">Стоимость активов</h2>
-          <fd-line-chart [series]="netWorthSeries()" [height]="240" [area]="true" [valueFormat]="compactMoney" ariaLabel="Стоимость активов по месяцам" />
+        <section class="fd-panel p-4" aria-labelledby="networth-title">
+          <h2 id="networth-title" class="mb-3 font-medium">Стоимость активов</h2>
+          <fd-line-chart
+            [series]="netWorthSeries()"
+            [height]="240"
+            [area]="true"
+            [valueFormat]="compactMoney"
+            ariaLabel="Стоимость активов по месяцам"
+          />
         </section>
       </div>
 
-      <div class="grid lg:grid-cols-3 gap-3">
-        <section class="fd-panel p-4" aria-label="Траты по категориям">
-          <h2 class="font-medium mb-3">Траты месяца по категориям</h2>
-          <ul class="flex flex-col gap-2">
+      <div class="mt-3 grid items-start gap-3 lg:grid-cols-3">
+        <section class="fd-panel p-4" aria-labelledby="categories-title">
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <h2 id="categories-title" class="font-medium">Траты месяца по категориям</h2>
+            <a
+              routerLink="/analytics/categories"
+              class="text-sm font-medium text-brand hover:underline dark:text-indigo-400"
+              >Все</a
+            >
+          </div>
+          <ul class="flex flex-col gap-3">
             @for (slice of overview.categories; track slice.categoryId) {
               <li>
-                <div class="flex justify-between text-sm mb-1">
-                  <span>{{ slice.name }}</span>
-                  <span class="tabular-nums">{{ formatMoney(slice.totalMinor) }}</span>
+                <div class="mb-1 flex justify-between gap-3 text-sm">
+                  <span class="truncate">{{ slice.name }}</span>
+                  <span class="tabular-nums text-slate-600 dark:text-slate-300">{{
+                    formatMoney(slice.totalMinor)
+                  }}</span>
                 </div>
-                <div class="h-1.5 rounded bg-surface-200 dark:bg-surface-800">
-                  <div class="h-1.5 rounded" [style.width.%]="slice.share" [style.background]="slice.color"></div>
+                <div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    class="h-1.5 min-w-[2px] rounded-full"
+                    [style.width.%]="slice.share"
+                    [style.background]="slice.color"
+                  ></div>
                 </div>
               </li>
             } @empty {
-              <li class="text-sm opacity-60">В этом месяце трат не было</li>
+              <li class="text-sm text-slate-500 dark:text-slate-400">
+                В этом месяце трат не было
+              </li>
             }
           </ul>
         </section>
 
-        <section class="fd-panel p-4 lg:col-span-2" aria-label="Последние операции">
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="font-medium">Последние операции</h2>
-            <a routerLink="/accounts/transactions" class="text-sm underline opacity-80">Все операции</a>
+        <section class="fd-panel p-4 lg:col-span-2" aria-labelledby="recent-title">
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <h2 id="recent-title" class="font-medium">Последние операции</h2>
+            <a
+              routerLink="/accounts/transactions"
+              class="text-sm font-medium text-brand hover:underline dark:text-indigo-400"
+              >Все операции</a
+            >
           </div>
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="text-left opacity-60">
-                <th class="py-1 font-medium">Дата</th>
-                <th class="py-1 font-medium">Описание</th>
-                <th class="py-1 font-medium hidden sm:table-cell">Счет</th>
-                <th class="py-1 font-medium text-right">Сумма</th>
-              </tr>
-            </thead>
-            <tbody data-testid="recent-transactions">
-              @for (tx of store.recent(); track tx.id) {
-                <tr class="border-t border-surface-200 dark:border-surface-800">
-                  <td class="py-1.5 whitespace-nowrap">{{ formatDate(tx.occurredAt) }}</td>
-                  <td class="py-1.5">
-                    {{ tx.description }}
-                    @if (tx.counterparty) {
-                      <span class="opacity-60"> · {{ tx.counterparty }}</span>
-                    }
-                  </td>
-                  <td class="py-1.5 hidden sm:table-cell">{{ tx.account.name }}</td>
-                  <td class="py-1.5 text-right"><fd-money-diff [amountMinor]="signedAmount(tx)" /></td>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <caption class="sr-only">
+                Последние поступления и списания
+              </caption>
+              <thead>
+                <tr
+                  class="border-b border-surface-200 text-left text-xs uppercase tracking-wide text-slate-400 dark:border-surface-800"
+                >
+                  <th scope="col" class="py-2 pr-3 font-medium">Дата</th>
+                  <th scope="col" class="py-2 pr-3 font-medium">Описание</th>
+                  <th scope="col" class="hidden py-2 pr-3 font-medium sm:table-cell">Счет</th>
+                  <th scope="col" class="py-2 text-right font-medium">Сумма</th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody data-testid="recent-transactions">
+                @for (tx of store.recent(); track tx.id) {
+                  <tr class="border-b border-surface-100 last:border-0 dark:border-surface-800/60">
+                    <td class="whitespace-nowrap py-2.5 pr-3 text-slate-500 dark:text-slate-400">
+                      {{ formatDate(tx.occurredAt) }}
+                    </td>
+                    <td class="py-2.5 pr-3">
+                      {{ tx.description }}
+                      @if (tx.counterparty) {
+                        <span class="text-slate-400 dark:text-slate-500"> · {{ tx.counterparty }}</span>
+                      }
+                    </td>
+                    <td class="hidden py-2.5 pr-3 sm:table-cell">{{ tx.account.name }}</td>
+                    <td class="py-2.5 text-right">
+                      @if (tx.type === 'TRANSFER') {
+                        <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Перевод</span>
+                      } @else {
+                        <fd-money-diff [amountMinor]="signedAmount(tx)" />
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4" class="py-6 text-center text-slate-500 dark:text-slate-400">
+                      Операций пока нет
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
-    } @else if (store.error()) {
-      <p class="text-red-500" data-testid="dashboard-error">{{ store.error() }}</p>
     }
   `,
 })
@@ -102,9 +192,13 @@ export class DashboardPage implements OnInit {
 
   protected readonly compactMoney = formatMoneyCompact;
 
-  protected readonly signedDelta = computed(() => {
+  protected readonly signedDelta = computed(() =>
+    formatSignedMoney(this.store.overview()?.monthDeltaMinor ?? 0),
+  );
+
+  protected readonly deltaTone = computed<'neutral' | 'positive' | 'negative'>(() => {
     const delta = this.store.overview()?.monthDeltaMinor ?? 0;
-    return formatMoney(delta).replace('-', '-');
+    return delta > 0 ? 'positive' : delta < 0 ? 'negative' : 'neutral';
   });
 
   protected readonly cashFlowSeries = computed<ChartSeries[]>(() => {
@@ -137,6 +231,10 @@ export class DashboardPage implements OnInit {
       return -tx.amountMinor;
     }
     return 0;
+  }
+
+  protected reload(): void {
+    void this.store.load();
   }
 
   ngOnInit(): void {

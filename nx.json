@@ -17,7 +17,12 @@
       "!{projectRoot}/jest.config.{cjs,mjs,js,cts,mts,ts}",
       "!{projectRoot}/test-setup.[jt]s"
     ],
-    "sharedGlobals": []
+    "sharedGlobals": [
+      "{workspaceRoot}/libs/ui/src/styles/app.css",
+      "{workspaceRoot}/apps/shell/src/**/*",
+      "{workspaceRoot}/apps/analytics/src/**/*",
+      "{workspaceRoot}/apps/accounts/src/**/*"
+    ]
   },
   "targetDefaults": {
     "@angular/build:application": {

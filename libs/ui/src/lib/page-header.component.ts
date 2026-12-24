@@ -5,14 +5,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="flex flex-wrap items-center justify-between gap-3 mb-4">
-      <div>
-        <h1 class="text-xl font-semibold">{{ title() }}</h1>
+    <header class="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ title() }}</h1>
         @if (subtitle()) {
-          <p class="text-sm opacity-70">{{ subtitle() }}</p>
+          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ subtitle() }}</p>
         }
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <ng-content />
       </div>
     </header>

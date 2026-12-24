@@ -37,7 +37,7 @@ test('categories remote renders pie chart', async ({ page }) => {
 });
 
 test('accounts remote lists transactions and supports transfer', async ({ page }) => {
-  await page.getByRole('link', { name: 'Счета и операции' }).click();
+  await page.locator('aside').getByRole('link', { name: 'Операции' }).click();
 
   await expect(page).toHaveURL(/\/accounts\/transactions/);
   await expect(page.getByTestId('transactions-table')).toBeVisible();

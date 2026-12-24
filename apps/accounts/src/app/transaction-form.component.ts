@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -85,6 +86,12 @@ import { TransactionsStore } from './transactions.store';
         <p-datepicker formControlName="occurredAt" dateFormat="dd.mm.yy" [showIcon]="true" data-testid="form-date" />
       </label>
 
+      @if (store.error()) {
+        <p class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" role="alert">
+          {{ store.error() }}
+        </p>
+      }
+
       <footer class="flex justify-end gap-2 pt-1">
         <p-button label="Отмена" severity="secondary" text type="button" (onClick)="dismissed.emit()" />
         <p-button label="Сохранить" type="submit" [loading]="store.mutating()" [disabled]="form.invalid" data-testid="form-submit" />
@@ -114,9 +121,23 @@ export class TransactionFormComponent {
     occurredAt: [new Date(), [Validators.required]],
   });
 
+  private readonly typeValue = toSignal(this.form.controls.type.valueChanges, {
+    initialValue: this.form.controls.type.value,
+  });
+
   protected readonly categoryOptions = computed(() =>
-    this.form.controls.type.value === 'CREDIT' ? this.store.incomeCategories() : this.store.expenseCategories(),
+    this.typeValue() === 'CREDIT' ? this.store.incomeCategories() : this.store.expenseCategories(),
   );
+
+  constructor() {
+    effect(() => {
+      const options = this.categoryOptions();
+      const selected = this.form.controls.categoryId.value;
+      if (selected && !options.some((option) => option.id === selected)) {
+        this.form.controls.categoryId.setValue('');
+      }
+    });
+  }
 
   protected async submit(): Promise<void> {
     if (this.form.invalid) {

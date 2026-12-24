@@ -4,10 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const baseUrl = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4200';
+const hashRouting = process.env.E2E_HASH === '1';
 const email = process.env.E2E_EMAIL ?? 'finance@finance.local';
 const password = process.env.E2E_PASSWORD ?? 'DemoPass123!';
 const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'screenshots');
 
+const target = (path) => (hashRouting ? `${baseUrl}#${path}` : `${baseUrl}${path}`);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function capture(page, file) {
@@ -18,6 +20,15 @@ async function capture(page, file) {
 await mkdir(outDir, { recursive: true });
 
 const browser = await chromium.launch();
+
+async function login(page) {
+  await page.goto(target('/login'));
+  await page.getByTestId('login-email').fill(email);
+  await page.getByTestId('login-password').fill(password);
+  await page.getByRole('button', { name: 'Войти' }).click();
+  await page.getByTestId('stat-cards').waitFor();
+}
+
 const context = await browser.newContext({
   viewport: { width: 1440, height: 900 },
   deviceScaleFactor: 2,
@@ -25,30 +36,29 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 
-await page.goto(`${baseUrl}/login`);
-await page.getByTestId('login-email').fill(email);
-await page.getByTestId('login-password').fill(password);
-await page.getByRole('button', { name: 'Войти' }).click();
-await page.getByTestId('stat-cards').waitFor();
+await page.goto(target('/login'));
+await page.getByTestId('login-email').waitFor();
+await capture(page, 'login.png');
+await login(page);
 
 await page.waitForSelector('fd-bar-chart svg rect');
 await page.waitForSelector('fd-line-chart svg path');
-await wait(500);
+await wait(2800);
 await capture(page, 'dashboard.png');
 
-await page.goto(`${baseUrl}/analytics/cashflow`);
+await page.goto(target('/analytics/cashflow'));
 await page.getByTestId('cashflow-chart').waitFor();
 await page.waitForSelector('fd-bar-chart svg rect');
 await wait(500);
 await capture(page, 'analytics-cashflow.png');
 
-await page.goto(`${baseUrl}/analytics/categories`);
+await page.goto(target('/analytics/categories'));
 await page.getByTestId('categories-chart').waitFor();
 await page.waitForSelector('fd-pie-chart svg path');
 await wait(500);
 await capture(page, 'analytics-categories.png');
 
-await page.goto(`${baseUrl}/accounts/transactions`);
+await page.goto(target('/accounts/transactions'));
 await page.getByTestId('transactions-table').waitFor();
 await wait(500);
 await capture(page, 'transactions.png');
@@ -59,11 +69,27 @@ await wait(700);
 await capture(page, 'transfer-dialog.png');
 await page.keyboard.press('Escape');
 
-await page.addInitScript(() => localStorage.setItem('fd.theme', 'dark'));
-await page.goto(`${baseUrl}/dashboard`);
+await page.evaluate(() => localStorage.setItem('fd.theme', 'dark'));
+await page.goto(target('/dashboard'));
+await page.reload();
 await page.getByTestId('stat-cards').waitFor();
 await page.waitForSelector('fd-line-chart svg path');
 await wait(500);
 await capture(page, 'dashboard-dark.png');
+
+const mobileContext = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  reducedMotion: 'reduce',
+  isMobile: true,
+  hasTouch: true,
+});
+const mobilePage = await mobileContext.newPage();
+await mobilePage.goto(target('/login'));
+await mobilePage.getByTestId('login-email').waitFor();
+await login(mobilePage);
+await mobilePage.waitForSelector('fd-bar-chart svg rect');
+await wait(2800);
+await capture(mobilePage, 'dashboard-mobile.png');
 
 await browser.close();
